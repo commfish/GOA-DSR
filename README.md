@@ -23,7 +23,7 @@ This repository will hold data, files and r script for the SEO DSR assessment th
 
 *Notes:*
 
-*1. This repo has been simplified from past repos to improve reproducibility. The scripts here were updated in 2026.*
+*1. This repo has been simplified from the previous repository to improve reproducibility. The scripts here were updated in 2026.*
 
 *2. When the ADF&G biomass survey resumes, please see the past SEAK DSR repo for processing instructions (https://github.com/commfish/seak_seo_dsr/tree/main). This repo also contains Phils surplus production models.*
 
