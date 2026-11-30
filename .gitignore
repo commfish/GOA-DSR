@@ -20,7 +20,7 @@ database.csv
 *.pptx
 *.jpg
 *.svg
-
+.pdf
 # Windows thumbnail cache files
 Thumbs.db
 
