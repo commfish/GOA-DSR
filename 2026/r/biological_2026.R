@@ -2,6 +2,7 @@
 ## Biological data fro yelloweye rockfish in the SEO
 ## 
 ## Phil Joy
+## Updated in 2026 Laura Coleman
 #############################################################################
 
 {library(tidyverse)
@@ -27,8 +28,8 @@ theme_set(theme_bw(base_size=18,base_family='Times New Roman')
 
 ###############################################################################
 # Run Port Bio Function ----
-YEAR = 2026
-Port<-port.bio(YEAR) 
+YEAR <- 2026
+Port <- port.bio(YEAR) 
 
 ###############################################################################
 # DATA EXPLORATION ----
@@ -381,7 +382,7 @@ ggplot(data = agecomps,
   scale_x_continuous(breaks = scales::pretty_breaks(n=15)) +	#, labels = axisx$labels) +
   scale_y_continuous(breaks = scales::pretty_breaks(n=15)) 
 
-ggsave(paste0("Figures/Bio_plots_",YEAR,"/","SEO","_bubble_agecomp_byyear.png",sep=""),
+ggsave(paste0(YEAR,"/figures/Bio_plots_",YEAR,"/","SEO","_bubble_agecomp_byyear.png",sep=""),
        dpi=900, height=5, width=7, units="in")
 
 

@@ -1,0 +1,519 @@
+---
+title: "Appendix A: SEO Yelloweye Rockfish Spatiotemporal Model-based Abundance Index"
+# subtitle: 
+author: |
+  | \normalsize Aaron W. Lambert$^{1}$
+  | \normalsize $^1$Alaska Department of Fish and Game
+date: "September 2026"
+output:
+  bookdown::pdf_document2:
+    latex_engine: xelatex
+    fig_caption: true
+    includes: null
+    toc: no
+header-includes:
+   - \pagenumbering{gobble}
+   - \usepackage{caption}
+   - \usepackage{float}
+   - \floatplacement{table}{H}
+   - \usepackage{booktabs}
+   - \usepackage{multirow}
+   - \usepackage{array}
+   - \usepackage{pdflscape}
+   - \newcommand{\blandscape}{\begin{landscape}}
+   - \newcommand{\elandscape}{\end{landscape}}
+   - \newcolumntype{R}[1]{>{\raggedleft\let\newline\\\arraybackslash\hspace{0pt}}p{#1}}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{=latex}
+\renewcommand{\thefigure}{A\arabic{figure}}
+\renewcommand{\thetable}{A\arabic{table}}
+```
+
+```{r, include=FALSE}
+library(here)
+library(tidyverse)
+library(kableExtra)
+library(knitr)
+
+```
+
+# Background {.unnumbered}
+
+The Southeast Outside (SEO) component of the DSR complex includes yelloweye rockfish (*Sebastes ruberrimus*), which is managed as a Tier 5 species. Stock biomass is estimated using a spatially-stratified random effects model (REMA; Sullivan and Balstad 2022) fit to Alaska Department of Fish and Game (ADF&G) submersible and remotely operated vehicle (ROV) survey biomass estimates, as well as catch per unit effort (CPUE; kg per hook) estimates from the International Pacific Halibut Commission (IPHC) Fixed gear Integrated Stock Survey (FISS; <https://www.iphc.int/data/fiss-survey-raw-survey-data/>). The 2024 GOA DSR complex assessment (Stern et al. 2024) standardized the IPHC CPUE index using a generalized additive model (GAM) with a Tweedie distribution to account for the high proportion of zero-catch stations in the survey.
+
+However, beginning in 2024, the IPHC reduced survey effort in the SEO, resulting in substantially fewer stations sampled in two of the four ADF&G management units: Eastern Yakutat (EYKT; 0 stations in 2024, 3 stations in 2025) and Northern Southeast Outside (NSEO; 4 stations in 2024, 0 stations in 2025; Table \@ref(tab:survey-sample-size)) compared to historical averages of approximately 44 and 7 stations per year, respectively. This reduction in sampling effort is expected to continue in future surveys. Additionally, with knowledge that the IPHC was reducing future sampling effort, the NPFMC Scientific and Statistical Committee (SSC) and Groundfish Plan Team requested in 2024 that a spatiotemporal model-based standardization of the IPHC CPUE be explored to improve index reliability.
+
+Here I present a spatiotemporal standardized CPUE index for SEO yelloweye rockfish using the sdmTMB R package (Anderson et al. 2025). Spatiotemporal models explicitly account for spatial autocorrelation among survey stations and temporal autocorrelation across years, borrowing information from neighboring stations and years to produce more reliable index estimates when sampling is sparse.
+
+# Methods {.unnumbered}
+
+## Data {.unnumbered}
+
+Survey catch data and hook adjustment factors were obtained from the IPHC Fixed gear Integrated Stock Survey (FISS; Figure \@ref(fig:stations-figure)). Port sampling biological data used to estimate mean yelloweye rockfish weights by management unit and year were obtained from the ADF&G OceanAK database. Bathymetric depth data for prediction grid construction were obtained from the ETOPO 2022 global relief model at 1 arc-minute resolution via the marmap R package (Pante and Simon-Bouhet 2013). The analysis was restricted to stations within the four SEO management units (EYKT, NSEO, CSEO, SSEO) at depths $\leq$ 250 fathoms, consistent with the depth range used in the 2024 DSR SAFE (Stern et al. 2024). Yelloweye CPUE at each station was calculated as the number of fish observed divided by hooks observed, multiplied by the hook adjustment factor, and converted to weight-based CPUE (kg per hook) using mean weights derived from port sampling data (described in the section titled *International Pacific Halibut Commission (IPHC) surveys* in the attached 2026 DSR SAFE report; Table 14.11). 
+
+## Spatiotemporal models {.unnumbered}
+
+Spatiotemporal models were fitted using the R package sdmTMB (Anderson et al. 2025) in R version 4.5.3 (R Core Team 2026). All models included the Tweedie distribution with a log link to account for zero inflation in the IPHC CPUE time series. Delta-gamma and delta-lognormal model variants were explored as alternative distributional families, but did not converge using the full dataset, likely due to the small number of stations sampled in 2025 Eastern Yakutat (EYKT) management district (all zero catch; Table \@ref(tab:survey-sample-size)). Having only zero catch stations in areas with historical catch may cause the spatial field for the presence/absence component of the model to generate implausible values in the area, making convergence difficult to achieve. As excluding valid IPHC stations was considered inappropriate, the Tweedie distribution was retained for all models.
+
+Spatial correlation among survey stations was modeled using a Gaussian Markov random field with a Matérn covariance function approximated via the stochastic partial differential equation (SPDE) approach (Lindgren et al. 2011). A barrier mesh was constructed using the sdmTMBextra R package to prevent spatial correlation across land, using Alaska coastline polygons obtained from the rnaturalearth R package (Massicotte and South 2026; Figure \@ref(fig:mesh-figure)). The mesh was constructed with a minimum triangle edge length of 15 km, consistent with the median nearest-neighbor distance between survey stations (17 km). Penalized complexity priors on the Matérn covariance parameters (range $>$ 10 km, sigma $<$ 5) were applied to all candidate models to ensure convergence (Simpson et al. 2017). Depth and soak time were z-scored to improve model fits to the data.
+
+Seven candidate models varying in spatiotemporal structure and covariate specification were evaluated (Table \@ref(tab:candidate-models)). All models included the persistent spatial random field. Spatiotemporal structure was specified as independent and identically distributed (IID), first-order autoregressive (AR(1)), or omitted. Covariates considered were depth (smooth term; k = 4) and soak time (smooth term; k = 4). Model selection was based on the Akaike Information Criterion (AIC) and cross-validation. Cross-validation was conducted using the random fold assignment (k=5).
+
+## Model validation {.unnumbered}
+
+Model fits were checked using the `sanity()` function in sdmTMB and were considered converged if the non-linear minimizer indicated successful convergence, the Hessian matrix was positive definite, no gradients exceeded 0.001, and no fixed-effect standard errors were NA. Models that failed any of these criteria were considered non-converged and excluded from further consideration. Residual diagnostics were conducted on converged candidate models using randomized quantile residuals generated via the DHARMa R package (Hartig 2024). Randomized quantile residuals are appropriate for Tweedie models because they transform model residuals to a uniform distribution under the assumption of correct model specification, allowing standard diagnostic tests to be applied regardless of the underlying response distribution. Five hundred simulations were used to generate the residual distribution. A Kolmogorov-Smirnov (KS) test was used to assess overall uniformity of the residual distribution, a dispersion test was used to assess whether the model correctly captured the variance-mean relationship, and an outlier test identified observations with residuals in the extreme tails of the distribution. Spatial autocorrelation in model M2 (selected model) residuals was assessed using Moran's I statistic computed separately for each year using the DHARMa `testSpatialAutocorrelation()` function.
+
+## Model predictions {.unnumbered}
+
+Predictions were generated over a spatial grid restricted to depths between 14 and 250 fathoms within the four SEO management units, consistent with the depth range of the survey data used for model fitting. The prediction grid was constructed at 15 km resolution using the SEO management unit boundaries, and grid cells were retained only if they fell within the boundaries of the four SEO management unit polygons (Figure \@ref(fig:grid-figure)). A 2km prediction grid was explored, however the resulting management unit-level coeficients of variation (CV) were unreasonably small, causing the REMA model to overfit to the IPHC index. However, the index trends derived from the  2km and 15km prediction grids were nearly identical ($r_{EYKT} = 0.99$, $r_{NSEO} = 0.99$, $r_{CSEO} = 1$, $r_{SSEO} = 0.99$). Bathymetric depth at each cell was obtained from the ETOPO 2022 global relief model at 1 arc-minute resolution via the marmap R package (Pante and Simon-Bouhet 2013) using a nearest-neighbor lookup to the prediction grid coordinates. Grid cells outside the 14–250 fathom depth range were excluded to restrict predictions to depths consistent with the survey stations included in model fitting. Soak time was held constant at the median observed value across all stations and years. Depth and soak time were standardized using the mean and standard deviation computed from the full dataset prior to prediction, ensuring prediction grid covariate values were on the same scale.
+
+## Index extraction {.unnumbered}
+
+Stratum-specific annual CPUE indices were computed from model predictions generated over the depth-restricted 15 km prediction grid. For each management unit and year, predicted CPUE values were back-transformed from log space and averaged across all grid cells within the stratum (management units). Index uncertainty was estimated as the standard error of the mean predicted CPUE across grid cells ($SE_d=SD_d/\sqrt{n_d}$), expressed as a CV ($CV_d=SE_d/Mean_d$) for input to the REMA model. This approach captures spatial variability in predicted CPUE within each stratum as a proxy for observation uncertainty, and produced CVs in the range of 0.18–0.44.
+
+# Results {.unnumbered}
+
+## Model selection and diagnostics {.unnumbered}
+
+Model M2, which included a persistent spatial random field, an AR(1) spatiotemporal random field, and covariates for depth and soak time, was selected as the best model based on the lowest AIC (AIC = -488, ΔAIC = 0; Table \@ref(tab:model-results)). All candidate models passed the critical convergence criteria of the `sanity()` function, including a positive-definite Hessian matrix and fixed-effect gradients below 0.001.
+
+Dharma randomized quantile residuals were satisfactory for all models (Figures \@ref(fig:dharma-m1) - @ref(fig:dharma-m7)). All candidate models showed no significant dispersion and models M2, M5, M6, and M7 showed no outlier deviations but showed a significant deviation from the uniform distribution. Models M1, M3, and M4 showed significant outlier deviations. All seven candidate models deviated significantly from a uniform distribution (KS test p \< 0.05). Moran's I was computed for the selected model M2 and two years showed a significant Moran's I statistic (1998: p \< 0.001; 2004 p = 0.026), indicating minimal residual spatial autocorrelation not accounted for by the spatial random field.
+
+Cross-validation was conducted using the random fold assignment (k=5, 1998 - 2023). Root mean square error and MAE for all models were extremely similar, indicating that models had similar predictive power. Cross-validation log-likelihood favored model M3 (no spatial-temporal field) over model M2 (AR(1)), possibly because of spatial autocorrelation between the neighboring test and training stations. However, this model does not reflect any genuine temporal dynamics, and so was dropped in favor of model M2.
+
+The Matérn range for the selected model M2 was 44.9 km (95% CI: 33.2–60.9), larger than the median nearest-neighbor distance between stations (17 km), meaning neighboring stations share meaningful spatial information (Table \@ref(tab:param-table)). The persistent spatial standard deviation (sigma_O = 2.43; 95% CI: 1.97–3) was substantially larger than the spatiotemporal standard deviation (sigma_E = 0.316; 95% CI: 0.243–0.412), indicating that spatial variation in yelloweye rockfish CPUE is dominated by stable habitat features that persist across years rather than year-to-year shifts in spatial distribution. This is consistent with the ecology of yelloweye rockfish, which are long-lived and strongly associated with specific rocky reef habitats. The AR(1) temporal autocorrelation parameter (rho = 0.616; 95% CI: 0.203–0.842) indicated moderate year-to-year persistence in the spatiotemporal field, meaning the spatial pattern of CPUE deviations from the persistent field changes slowly over time.
+
+Depth contributed to model fit, with a standard deviation of 15.1 (95% CI: 5.33–43.0), indicating a nonlinear relationship between depth and yelloweye CPUE consistent with the depth-associated habitat preferences of the species. In contrast, the soak time smooth standard deviation was negligible (sd = 0.001; 95% CI: 0–Inf), indicating that soak time contributed no meaningful information to CPUE predictions after accounting for depth and spatial effects. The inclusion of soak time in M2 despite its negligible contribution was justified by AIC (AR(1) + depth only; ΔAIC = 8), suggesting that soak time provides marginally better model fit.
+
+## Spatiotemporal predicted CPUE {.unnumbered}
+
+The sdmTMB model (M2) produced annual CPUE estimates (Figure \@ref(fig:cpue-map)) that were similarly distributed to the mean observed IPHC CPUE by station (Figure \@ref(fig:cpue-raw-map)). Both observed mean CPUE and model predicted CPUE show yelloweye hot-spots in EYKT, CSEO, and SSEO.
+
+## SEO-wide compared to management unit indices {.unnumbered}
+
+An area-wide SEO index was computed (Figure \@ref(fig:SEOwide-sdm)) to assess whether the area-wide population trend was similar to the management unit specific indices (NSEO, SSEO, EYKT, CSEO; Figure \@ref(fig:m2-index)). The area wide index generally agrees with the management unit indices, whereby the index starts at a level comparable to 2022, then declines for a period that is relatively stable until it begins to increase around 2020. Notably, the NSEO specific index has more uncertainty (95% CI). The increased uncertainty is likely due to the small number of NSEO IPHC stations.
+
+## GAM compared to sdmTMB standardized indices {.unnumbered}
+
+The sdmTMB spatiotemporal indices were highly correlated with the GAM indices (2024 IPHC standardization method) across all four management units ($r_{EYKT}=0.91$, $r_{NSEO}=0.53$, $r_{CSEO}=0.94$, $r_{SSEO}=0.78$; Figure \@ref(fig:gam-sdm)). The two methods produced indices with similar trends across most of the timeseries, with the largest deviations occurring in NSEO and EYKT. In the NSEO, the indices frequently diverge, with the GAM index showing greater interannual volatility. The divergence is likely due to the GAM fitting region-year specific trends (region as a factor), whereas the spatiotemporal model is fitting to the entire SEO district and calculating region specific CPUE post-hoc. In the EYKT, the indices generally agreed until the end of the timeseries, where the GAM index shows a drastic decline to zero CPUE, due to the absence of sampling in EYKT in 2024, and only three stations (all zero catch) in 2025, highlighting the advantage to using the spatiotemporal standardization approach under reduced survey effort.
+
+## Conclusion {.unnumbered}
+
+The spatiotemporal sdmTMB model with an AR(1) spatiotemporal random field, a persistent spatial random field, and covariates for depth and soak time (M2) was selected as the best-supported model for standardizing IPHC FISS yelloweye rockfish CPUE in the SEO. M2 had the lowest AIC among all candidate models (AIC = -488.0) and produced RMSE comparable to all other AR(1) and IID models with depth covariates. Additionally, the AR(1) temporal structure is biologically consistent with the life history of yelloweye rockfish, which are long-lived, show high site fidelity, and are associated with rocky reef habitats (Love and Thorsteinson 2002), all of which are associated with gradual temporal changes in abundance consistent with an AR(1) modeling structure. Though M2 was the selected model based on AIC and biological plausibility, models M2, M1 (IID), and M3 (no spatial field) resulted in extremely similar trends (r \> 0.90 for all regions) and scale (Figure \@ref(fig:m1-m2)).
+
+The selected model was used to generate a spatiotemporal standardized CPUE index for 1998–2025 across the four SEO management units, predicted to a depth-restricted 15 km resolution grid (14–250 fathoms). The resulting index is expected to provide more reliable index estimates in years with reduced IPHC survey coverage, as the spatiotemporal random field borrows information from neighboring stations and adjacent years to inform predictions in data-sparse conditions. The sdmTMB index replaces the GAM index for the 2026 SEO DSR SAFE assessment and is recommended for continued use in future assessments as IPHC sampling effort remains reduced.
+
+\clearpage
+
+# References {.unnumbered}
+
+Anderson, S. C., Ward, E. J., English, P. A., Barnett, L. A. K., & Thorson, J. T. 2025. sdmTMB: An R Package for Fast, Flexible, and User-Friendly Generalized Linear Mixed Effects Models with Spatial and Spatiotemporal Random Fields. Journal of Statistical Software, 115(2), 1–46. <https://doi.org/10.18637/jss.v115.i02>
+
+Hartig F 2024. *DHARMa: Residual Diagnostics for Hierarchical (Multi-Level / Mixed) Regression Models*. <doi:10.32614/CRAN.package.DHARMa> <https://doi.org/10.32614/CRAN.package.DHARMa>, R package version 0.4.7, <https://CRAN.R-project.org/package=DHARMa>.
+
+Lindgren, F., Rue, H., and J. Lindström. 2011. An Explicit Link between Gaussian Fields and Gaussian Markov Random Fields: The Stochastic Partial Differential Equation Approach, Journal of the Royal Statistical Society. Series B: Statistical Methodology, Volume 73(4) 423–498. <https://doi.org/10.1111/j.1467-9868.2011.00777.x>
+
+Love, M.S., Yoklavich, M.M. and Thorsteinson, L.K. 2002. The rockfishes of the northeast Pacific. Univ of California Press.
+
+Massicotte P, South A. 2026. rnaturalearth: World Map Data from Natural Earth. <doi:10.32614/CRAN.package.rnaturalearth> <https://doi.org/10.32614/CRAN.package.rnaturalearth>, R package version 1.2.0, <https://CRAN.R-project.org/package=rnaturalearth>.
+
+Pante, E., Simon-Bouhet, B. 2013. Marmap: A package for importing, plotting and analyzing bathymetric and topographic data in R. PloS One, 8(9), e73051.
+
+R Core Team. 2026. R: A Language and Environment for Statistical Computing. R Foundation for Statistical Computing, Vienna, Austria. <https://www.R-project.org/>.
+
+Simpson, D., Rue, H., Riebler, A., Martins, T. G., and S. H. Sørbye. 2017. Penalising model component complexity: A principled, practical approach to constructing priors.
+
+Stern, C.A., L. Coleman, R. Ehresmann, K. Omori, P.J. Joy, C.M. Hinds, and B. Ferriss. 2024. Assessment of the Demersal Shelf Rockfish Stock Complex in the Gulf of Alaska. North Pacific Fishery Management Council, Anchorage, AK. <https://www.npfmc.org/library/safe-reports/>
+
+Sullivan J, Balstad L. 2022. rema: A generalized framework to fit the random effects (RE) model, a state-space random walk model developed at the Alaska Fisheries Science Center (AFSC) for apportionment and biomass estimation of groundfish and crab stocks. R package version 1.2.0, commit 9d801300099041f7f54c1f94dd6de42ab3d85eb1, <https://github.com/afsc-assessments/rema>.
+
+```{r survey-sample-size, echo=FALSE}
+
+sample_size_tbl <- read.csv(file = here("outputs", "unadjusted iphc station sample size 2026.csv")) %>% 
+  select(-X) %>% 
+  select(Year, CSEO, EYKT, NSEO, SSEO)
+
+# Calculate column means (excluding 2024/2025 NAs)
+col_means <- sample_size_tbl %>%
+  summarise(
+    Year = "Mean",
+    CSEO = round(mean(CSEO, na.rm = TRUE), 1),
+    EYKT = round(mean(EYKT, na.rm = TRUE), 1),
+    NSEO = round(mean(NSEO, na.rm = TRUE), 1),
+    SSEO = round(mean(SSEO, na.rm = TRUE), 1)
+  )
+
+# Bind means row to bottom
+sample_size_display <- sample_size_tbl %>%
+  mutate(across(everything(), as.character)) %>%  
+  bind_rows(col_means %>% mutate(across(everything(), as.character)))
+
+
+kable(sample_size_display,
+      caption = "Number of IPHC FISS stations sampled per management unit and year. NA indicates no stations were sampled.",
+      col.names = c("Year", "CSEO", "EYKT", "NSEO", "SSEO"),
+      align = c("l", "c", "c", "c", "c"),
+      booktabs = TRUE,
+      linesep = "") %>%
+  kable_styling(
+    full_width    = FALSE,
+    latex_options = "HOLD_position"
+   ) %>%
+   row_spec(nrow(sample_size_display), bold = TRUE) %>%  # bold means row
+   row_spec(nrow(sample_size_display) - 1,               # line above means row
+            extra_latex_after = "\\midrule")
+  
+
+```
+
+\clearpage
+
+```{r test-tab, echo=FALSE}
+# 
+# sample_size_adj_tbl <- read.csv(file = here("outputs", "adjusted iphc station sample size 2026.csv")) %>%
+#   select(-X) %>%
+#   select(Year, CSEO, EYKT, NSEO, SSEO)
+# 
+# 
+# # sample_size_tbl <- read.csv(file = here("outputs", "unadjusted iphc station sample size 2026.csv")) %>%
+# #   select(-X) %>%
+# #   select(Year, CSEO, EYKT, NSEO, SSEO)
+# 
+# # Calculate column means (excluding 2024/2025 NAs)
+# # col_means_adj <- sample_size_tbl %>%
+# #   summarise(
+# #     Year = "Mean",
+# #     CSEO = round(mean(CSEO, na.rm = TRUE), 1),
+# #     EYKT = round(mean(EYKT, na.rm = TRUE), 1),
+# #     NSEO = round(mean(NSEO, na.rm = TRUE), 1),
+# #     SSEO = round(mean(SSEO, na.rm = TRUE), 1)
+# #   )
+# # sample_size_adj_tbl
+# sample_size_display_adj <- sample_size_adj_tbl %>%
+#   mutate(across(everything(), as.character)) %>%
+#   bind_rows(col_means %>% mutate(across(everything(), as.character)))
+# # 
+# # kable(sample_size_adj_tbl,
+# #       caption = "Number of IPHC FISS stations sampled per management unit and year after removing stations in years with less than 25% sampling effort. Note that these are the stations used in the analysis. NA indicates no stations were sampled or were removed."
+# # #   col.names = c("Year", "CSEO", "EYKT", "NSEO", "SSEO"),
+# # #       align = c("l", "c", "c", "c", "c"),
+# # #       booktabs = TRUE,
+# # #       linesep = "") %>%
+# # #   kable_styling(
+# # #     full_width    = FALSE,
+# # #     latex_options = "HOLD_position"
+# #   )
+# sample_size_display_adj$EYKT[sample_size_display_adj$Year==2025] <- "RM"
+# 
+# kable(sample_size_display_adj,
+#       caption = "Number of IPHC FISS stations sampled per management unit and year after removing stations in years with less than 25\\% sampling effort. Note that these are the stations used in the analysis. NA indicates no stations were sampled or and RM indicated that those stations were removed for less than 25\\% sampling effort.",
+#       col.names = c("Year", "CSEO", "EYKT", "NSEO", "SSEO"),
+#       align = c("l", "c", "c", "c", "c"),
+#       booktabs = TRUE,
+#       linesep = "") %>%
+#   kable_styling(
+#     full_width    = FALSE,
+#     latex_options = "HOLD_position"
+#    ) %>%
+#    row_spec(nrow(sample_size_display), bold = TRUE) %>%  # bold means row
+#    row_spec(nrow(sample_size_display) - 1,               # line above means row
+#             extra_latex_after = "\\midrule")
+
+
+```
+
+\clearpage
+
+```{r candidate-models, echo=FALSE}
+
+model_tbl <- data.frame(
+  Model = c("M1", "M2", "M3", "M4", "M5", "M6", "M7"),
+  # Distribution = c("Tweedie", "Tweedie","Tweedie","Tweedie","Tweedie","Tweedie","Tweedie", "Delta-gamma"),
+  Spatiotemporal = c("IID", "AR(1)", "None", "IID", "IID", "AR(1)", "AR(1)"),
+  Depth = c("Yes", "Yes", "Yes", "Yes", "No", "No", "Yes"),
+  Soak  = c("Yes", "Yes", "Yes", "No", "Yes", "No", "No")
+)
+
+kable(model_tbl,
+      caption = "Candidate sdmTMB models for SEO yelloweye rockfish IPHC CPUE standardization. All models included a persistent spatial random field and a combined year × management unit factor term. Depth and soak time were standardized (z-scored) prior to model fitting. The final selected model is highlighted.",
+      col.names = c("Model", "Spatiotemporal structure", "Depth smooth", "Soak smooth"),
+      align = c("l", "l", "c", "c"),
+      booktabs = TRUE,
+      linesep="") %>%
+  kable_styling(full_width = FALSE) %>%
+  row_spec(2, bold = TRUE)  # highlight M8 as selected
+```
+
+\clearpage
+
+\blandscape
+
+```{r model-results, echo=FALSE}
+
+# aic_tbl <- read.csv(file = here("outputs","sdmtmb aic table 25June2026.csv"))
+# cv_tbl <- read.csv(here("outputs", "model cv and aic summary 30June2026.csv"))
+# 
+# # Build clean model selection table
+# model_selection_tbl <- data.frame(
+#   Model = c("M1", "M2", "M3", "M4", "M5", "M6", "M7"),
+#   Description = c(
+#     "Spatial + IID + depth + soak",
+#     "Spatial + AR(1) + depth + soak",
+#     "Spatial only + depth + soak",
+#     "Spatial + IID + depth",
+#     "Spatial + IID + soak",
+#     "Spatial + AR(1), no covariates",
+#     "Spatial + AR(1) + depth"
+#   ),
+#   AIC = round(aic_tbl$AIC[match(c("m1","m2","m3","m4","m5","m6","m7"), aic_tbl$model)], 1),
+#   delta_AIC = round(aic_tbl$delta_AIC[match(c("m1","m2","m3","m4","m5","m6","m7"), aic_tbl$model)], 1),
+#   CV_loglik = round(c(
+#     cv_tbl$sum_loglik[cv_tbl$model == "M1 IID + depth + soak"],
+#     cv_tbl$sum_loglik[cv_tbl$model == "M2 AR1 + depth + soak"],
+#     NA, NA, NA,
+#     cv_tbl$sum_loglik[cv_tbl$model == "M6 AR1"],
+#     cv_tbl$sum_loglik[cv_tbl$model == "M7 AR1 + depth"]
+#   ), 1),
+#   Converged = c("Yes", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes")
+# ) %>%
+#   mutate(
+#     delta_AIC = round(AIC - min(AIC, na.rm = TRUE), 1),
+#     delta_CV  = round(CV_loglik - max(CV_loglik, na.rm = TRUE), 1)
+#   ) %>%
+#   arrange(AIC) %>% 
+#   select(Model, Description, AIC, delta_AIC, CV_loglik, delta_CV, Converged)
+# 
+# # Render as table
+# kable(model_selection_tbl,
+#       caption = "Candidate sdmTMB model comparison for SEO yelloweye rockfish IPHC CPUE standardization. Cross-validation (CV) log-likelihood computed using spatial CV (5 latitudinal folds, 1998–2023, EYKT/CSEO/SSEO only). NA indicates CV was not run for that model.",
+#       col.names = c("Model", "Description", "AIC", "$\\Delta$ AIC", "CV log-lik", "$\\Delta$ CV log-lik", "Converged"),
+#       escape = FALSE,
+#       align = c("l", "l", "r", "r", "r", "r", "c"),
+#       booktabs = TRUE) %>%
+#   kable_styling(
+#     # bootstrap_options = c("striped", "hover"),
+#     full_width        = FALSE,
+#     font_size         = 11
+#   ) %>% 
+#   row_spec(which(model_selection_tbl$Model == "M2"),
+#          bold = TRUE)  
+aic_tbl <- read.csv(file = here("outputs","sdmtmb aic table 17July2026.csv"))
+cv_tbl <- read.csv(here("outputs", "model cv and aic summary 17July2026.csv"))
+
+model_selection_tbl <- data.frame(
+  Model = c("M1", "M2", "M3", "M4", "M5", "M6", "M7"),
+  Description = c(
+    "Spatial + IID + depth + soak",
+    "Spatial + AR(1) + depth + soak",
+    "Spatial only + depth + soak",
+    "Spatial + IID + depth",
+    "Spatial + IID + soak",
+    "Spatial + AR(1), no covariates",
+    "Spatial + AR(1) + depth"
+  ),
+  AIC = round(aic_tbl$AIC[match(c("m1","m2","m3","m4","m5","m6","m7"), 
+                                  aic_tbl$model)], 1),
+  CV_loglik = round(c(
+    cv_tbl$sum_loglik[cv_tbl$model == "M1 IID + depth + soak"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M2 AR1 + depth + soak"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M3 Spatial only + depth + soak"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M4 IID + depth"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M5 IID + soak"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M6 AR1 + no covariates"],
+    cv_tbl$sum_loglik[cv_tbl$model == "M7 AR1 + depth"]
+  ), 1),
+  RMSE = round(c(
+    cv_tbl$RMSE[cv_tbl$model == "M1 IID + depth + soak"],
+    cv_tbl$RMSE[cv_tbl$model == "M2 AR1 + depth + soak"],
+    cv_tbl$RMSE[cv_tbl$model == "M3 Spatial only + depth + soak"],
+    cv_tbl$RMSE[cv_tbl$model == "M4 IID + depth"],
+    cv_tbl$RMSE[cv_tbl$model == "M5 IID + soak"],
+    cv_tbl$RMSE[cv_tbl$model == "M6 AR1 + no covariates"],
+    cv_tbl$RMSE[cv_tbl$model == "M7 AR1 + depth"]
+  ), 3),
+  MAE = round(c(
+    cv_tbl$MAE[cv_tbl$model == "M1 IID + depth + soak"],
+    cv_tbl$MAE[cv_tbl$model == "M2 AR1 + depth + soak"],
+    cv_tbl$MAE[cv_tbl$model == "M3 Spatial only + depth + soak"],
+    cv_tbl$MAE[cv_tbl$model == "M4 IID + depth"],
+    cv_tbl$MAE[cv_tbl$model == "M5 IID + soak"],
+    cv_tbl$MAE[cv_tbl$model == "M6 AR1 + no covariates"],
+    cv_tbl$MAE[cv_tbl$model == "M7 AR1 + depth"]
+  ), 3)
+) %>%
+  mutate(
+    delta_AIC = round(AIC - min(AIC, na.rm = TRUE), 1),
+    delta_CV  = round(CV_loglik - max(CV_loglik, na.rm = TRUE), 1)
+  ) %>%
+  arrange(AIC) %>%
+  select(Model, Description, AIC, delta_AIC, CV_loglik, delta_CV, RMSE, MAE)
+
+kable(model_selection_tbl,
+      caption = "Candidate sdmTMB model comparison for SEO yelloweye rockfish IPHC CPUE standardization. Cross-validation (CV) log-likelihood, RMSE, and MAE computed using random fold assignment (k = 5, 1998–2023). The final selected model is highlighted",
+      col.names = c("Model", "Description", "AIC", "$\\Delta$ AIC",
+                    "CV log-lik", "$\\Delta$ CV log-lik", "RMSE", "MAE"),
+      escape = FALSE,
+      align = c("l", "l", "r", "r", "r", "r", "r", "r"),
+      booktabs = TRUE) %>%
+  kable_styling(
+    full_width = FALSE,
+    font_size  = 11
+  ) %>%
+  row_spec(which(model_selection_tbl$Model == "M2"), bold = TRUE)
+
+```
+
+\elandscape
+\clearpage
+
+```{r param-table, echo=FALSE}
+
+safe_params <- read.csv(here("outputs", "m2_variance_parameters_SAFE_17July2026.csv"))
+
+safe_params <- safe_params %>%
+  mutate(Parameter = case_when(
+    Parameter == "Spatial range (km)"         ~ "Spatial range (km)",
+    Parameter == "Tweedie dispersion (phi)"   ~ "Tweedie dispersion (phi)",
+    Parameter == "Spatial SD (sigma_O)"       ~ "Spatial SD (sigma_O)",
+    Parameter == "Spatiotemporal SD (sigma_E)"~ "Spatiotemporal SD (sigma_E)",
+    Parameter == "Tweedie power (p)"          ~ "Tweedie power (p)",
+    Parameter == "AR(1) correlation (rho)"    ~ "AR(1) correlation (rho)",
+    Parameter == "Depth smooth SD"            ~ "Depth smooth SD",
+    Parameter == "Soak smooth SD"             ~ "Soak smooth SD",
+    TRUE ~ Parameter
+  ))
+
+kable(safe_params,
+      caption = "Parameter estimates for the selected sdmTMB model (M2) for SEO yelloweye rockfish IPHC CPUE standardization.",
+      col.names = c("Parameter", "Estimate", "SE", "Lower 95 pct", "Upper 95 pct"),
+      align    = c("l", "r", "r", "r", "r"),
+      booktabs = TRUE,
+      linesep  = "") %>%
+  kable_styling(
+    full_width    = FALSE,
+    latex_options = "HOLD_position"
+  )
+```
+
+\clearpage
+
+```{r stations-figure, echo=FALSE, fig.cap="IPHC stations included in the analysis.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "iphc stations and seo districs.png"))
+
+```
+
+\clearpage
+
+```{r mesh-figure, echo=FALSE, fig.cap="SPDE barrier mesh used for spatiotemporal model fitting. Blue lines indicate ocean triangles, orange lines indicate barrier (land) triangles, and red points indicate IPHC survey station locations. The mesh was constructed with a minimum triangle edge length of 15 km.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "sdmTMB_barrier_mesh.png"))
+
+```
+
+\clearpage
+
+```{r grid-figure, echo=FALSE, fig.cap="Depth-restricted prediction grid (15 km resolution, 14–250 fathoms) used for sdmTMB index generation. Grid cell centroids are colored by SEO management unit.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "prediction_grid_15km.png"))
+
+```
+
+\clearpage
+
+```{r dharma-m1, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M1.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m1.png"))
+```
+
+\clearpage
+
+```{r dharma-m2, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M2.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m2.png"))
+```
+
+\clearpage
+
+```{r dharma-m3, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M3.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m3.png"))
+```
+
+\clearpage
+
+```{r dharma-m4, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M4.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m4.png"))
+```
+
+\clearpage
+
+```{r dharma-m5, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M5.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m5.png"))
+```
+
+\clearpage
+
+```{r dharma-m6, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M6.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m6.png"))
+```
+
+\clearpage
+
+```{r dharma-m7, echo=FALSE, fig.cap="Diagnostic plots showing DHARMA residuals for model M7.", out.width="80%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "dharma_residuals_m7.png"))
+```
+
+\clearpage
+
+```{r cpue-map, echo=FALSE, fig.cap="Spatial predictions of yelloweye rockfish CPUE by year for model M2. Note that for visual purposes this figure was compiled using the 2km prdiction grid to smooth the heat map. Years shown were selected for visual purposes only.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB", "sdmTMB_cpue_maps_stations.png"))
+```
+
+```{r cpue-raw-map, echo=FALSE, fig.cap="Mean observed yelloweye rockfish CPUE at IPHC stations in the SEO management area.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "raw mean cpue by station.png"))
+
+```
+
+\clearpage
+
+```{r m2-index, echo=FALSE, fig.cap="Selected model M2 sdmTMB spatio-temporal standardized indices for IPHC survey yelloweye rockfish CPUE by management unit.The shaded regions shows the 95% confidence intervals.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB","M2_index_SAFE.png"))
+```
+
+
+\clearpage
+
+```{r SEOwide-sdm, echo=FALSE, fig.cap="SEO wide standardized index for IPHC survey yelloweye rockfish CPUE. The shaded region shows the 95% confidence interval.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB","SEOcombined_index_SAFE.png"))
+```
+
+\clearpage
+
+```{r gam-sdm, echo=FALSE, fig.cap="Comparison of the GAM (blue) and sdmTMB spatio-temporal (orange) standardized indices for IPHC survey yelloweye rockfish CPUE.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB","sdmTMB_2km_vs_GAM_IPHC_cpue.png"))
+```
+
+\clearpage
+
+```{r m1-m2, echo=FALSE, fig.cap="Comparison of model M1 (IID), M2 (AR(1)), and M3 (IID and spatial only) indices.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB","m1_m2_m3_comp_plot_SAFE.png"))
+```
+
+```         
+```

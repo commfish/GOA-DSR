@@ -115,7 +115,7 @@ nonYE_abc <- 20
 #   select(strata = Subdistrict, year = Year, biomass = Biomass.mt, cv = Biomass.cv)
 
 # biomass to 2023
-bio_2023 <- read.csv(here("data/SEO_YE_Biomass_subdistrict_2024-10-28.csv")) %>%
+bio_2023 <- read.csv(here(YEAR,"data/SEO_YE_Biomass_subdistrict_2024-10-28.csv")) %>%
   select(strata = Subdistrict, year = Year, biomass = Biomass.mt, cv = Biomass.cv)
 
 # IPHC CPUE indices ------------------------------------------------------------
@@ -126,12 +126,14 @@ bio_2023 <- read.csv(here("data/SEO_YE_Biomass_subdistrict_2024-10-28.csv")) %>%
 #   select(strata = Stratum, year = Year, cpue = Mean, cv)
 
 # Boot strapped indices
-boot.cpue.df <- read.csv(here("outputs/bridging analysis/bridge.cpue.boot 24June2026.csv"), row.names = NULL)
+boot.cpue.df <- read.csv(here(YEAR, "outputs/bridging analysis/bridge.cpue.boot 24June2026.csv"), 
+                         row.names = NULL)
 
 # GAM standardized CPUE
-gam.cpue.df <- read.csv(here("outputs/bridging analysis/IPHC_tweedie_bridge_24June2026.csv"), row.names = NULL)
+gam.cpue.df <- read.csv(here(YEAR, "outputs/bridging analysis/IPHC_tweedie_bridge_24June2026.csv"),
+                        row.names = NULL)
 
-sdm.cpue.df <- read.csv(here("outputs/bridging analysis/IPHC.cpue.SEO_sdmTMB_m1_m2_m3_17July2026.csv"), 
+sdm.cpue.df <- read.csv(here(YEAR, "outputs/bridging analysis/IPHC.cpue.SEO_sdmTMB_m1_m2_m3_17July2026.csv"), 
                         row.names = NULL) %>% 
   filter(model == "M.2")
 
@@ -268,21 +270,21 @@ print(specs_M044 %>% select(Step, M, Biomass_mt, YE_OFL, YE_ABCmax, DSR_OFL, DSR
 
 # Save the tables
 # write.csv(specs_M002,
-#           here(paste0("outputs/bridging analysis/harvest_specs_bridging_M002_", YEAR, ".csv")),
+#           here(paste0(YEAR,"outputs/bridging analysis/harvest_specs_bridging_M002_", YEAR, ".csv")),
 #           row.names = FALSE)
 
 # write.csv(specs_M044,
-#           here(paste0("REMA/Output/bridging/harvest_specs_M044_sensitivity_", YEAR, ".csv")),
+#           here(paste0(YEAR,"REMA/Output/bridging/harvest_specs_M044_sensitivity_", YEAR, ".csv")),
 #           row.names = FALSE)
 
 # Outputs for plotting -----------------------------------------
 
-# Functions to ger plotting values
+# Functions to get plotting values
 get_total  <- function(s) s$output$total_predicted_biomass %>%
   mutate(model_name = s$input$model_name)
-get_strata <- function(s) s$output$biomass_by_strata      %>%
+get_strata <- function(s) s$output$biomass_by_strata %>%
   mutate(model_name = s$input$model_name)
-get_cpue   <- function(s) s$output$cpue_by_strata         %>%
+get_cpue   <- function(s) s$output$cpue_by_strata %>%
   mutate(model_name = s$input$model_name)
 
 # Use lapply to get the values from the step models
@@ -318,7 +320,7 @@ p_total <- ggplot(all_total,
 p_total
 
 ggsave(p_total,
-       filename = here(paste0("figures/bridging analysis/bridge_total_biomass_", YEAR, ".png")),
+       filename = here(paste0(YEAR, "figures/bridging analysis/bridge_total_biomass_", YEAR, ".png")),
        width = 8, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Total biomass trajectory no error
@@ -341,7 +343,7 @@ p_total_ne <- ggplot(all_total,
 p_total_ne
 
 ggsave(p_total_ne,
-       filename = here(paste0("figures/bridging analysis/bridge_total_biomass_ne_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"figures/bridging analysis/bridge_total_biomass_ne_", YEAR, ".png")),
        width = 8, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Biomass fits by strata (observations plotted for std. CPUE)
@@ -370,7 +372,7 @@ p_strata <- ggplot(all_strata,
 p_strata
 
 ggsave(p_strata,
-       filename = here(paste0("figures/bridging analysis/bridge_biomass_strata_", YEAR, ".png")),
+       filename = here(paste0(YEAR, "figures/bridging analysis/bridge_biomass_strata_", YEAR, ".png")),
        width = 10, height = 5, units = "in", bg = "white", dpi = 300)
 
 p_strata_ne <- ggplot(all_strata,
@@ -395,7 +397,7 @@ p_strata_ne <- ggplot(all_strata,
 p_strata_ne
 
 ggsave(p_strata_ne,
-       filename = here(paste0("figures/bridging analysis/bridge_biomass_strata_ne_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"figures/bridging analysis/bridge_biomass_strata_ne_", YEAR, ".png")),
        width = 6, height = 8, units = "in", bg = "white", dpi = 300)
 
 # IPHC CPUE fits by strata
@@ -422,7 +424,7 @@ p_cpue <- ggplot(all_cpue,
 p_cpue
 
 ggsave(p_cpue,
-       filename = here(paste0("figures/bridging analysis/bridge_cpue_strata_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"figures/bridging analysis/bridge_cpue_strata_", YEAR, ".png")),
        width = 10, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Harvest specifications dot-plot across steps
@@ -449,7 +451,7 @@ p_specs <- ggplot(specs_long,
 p_specs
 
 ggsave(p_specs,
-       filename = here(paste0("figures/bridging analysis/bridge_harvest_specs_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"figures/bridging analysis/bridge_harvest_specs_", YEAR, ".png")),
        width = 7, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Parameter estimates --------------------------------------------------
@@ -462,7 +464,7 @@ all_params <- bind_rows(lapply(all_steps, function(s) {
 
 print(all_params)
 # write.csv(all_params,
-#           here(paste0("REMA/Output/bridging/parameter_estimates_bridging_", YEAR, ".csv")),
+#           here(paste0(YEAR,"REMA/Output/bridging/parameter_estimates_bridging_", YEAR, ".csv")),
 #           row.names = FALSE)
 
 # SAFE summary table ---------------------------------------------------
@@ -475,7 +477,7 @@ safe_table <- specs_M002 %>%
 print(safe_table)
 
 write.csv(safe_table,
-          here(paste0("outputs/bridging analysis/SAFE_bridging_summary_", YEAR, ".csv")),
+          here(paste0(YEAR,"outputs/bridging analysis/SAFE_bridging_summary_", YEAR, ".csv")),
           row.names = FALSE)
 
 
@@ -546,7 +548,7 @@ Index_all %>%
 index_compare_p
 
 ggsave(index_compare_p,
-       filename = here(paste0("figures/bridging analysis/bridge_index_compare", YEAR, ".png")),
+       filename = here(paste0(YEAR, "figures/bridging analysis/bridge_index_compare", YEAR, ".png")),
        width = 6, height = 8, units = "in", bg = "white", dpi = 300)
 
 # Compare the different indice cvs for the SAFE appendix
@@ -563,7 +565,7 @@ Index_all %>%
 cv_compare_p
 
 ggsave(cv_compare_p,
-       filename = here(paste0("figures/bridging analysis/bridge_cv_compare", YEAR, ".png")),
+       filename = here(paste0(YEAR, "/figures/bridging analysis/bridge_cv_compare", YEAR, ".png")),
        width = 6, height = 8, units = "in", bg = "white", dpi = 300)
 
 
@@ -612,7 +614,7 @@ names(sens_models) <- paste0("CV_x", multipliers)
 # Also fit the reference CV model
 sens_ref <- fit_rema_bridge("sdmTMB CV = mean other indices",
                             biomass_dat = bio_2023,
-                            cpue_dat    = cpue_SDM_refcv)
+                            cpue_dat = cpue_SDM_refcv)
 
 all_sens <- c(sens_models, list(ref_cv_model = sens_ref))
 
@@ -658,7 +660,7 @@ p_sens_total <- ggplot(all_sens_total,
 p_sens_total
 
 ggsave(p_sens_total,
-       filename = here(paste0("figures/bridging analysis/sdmTMB_CV_sensitivity_biomass_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"/figures/bridging analysis/sdmTMB_CV_sensitivity_biomass_", YEAR, ".png")),
        width = 8, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Harvest specs sensitivity plot
@@ -695,13 +697,13 @@ p_sens_specs <- ggplot(specs_sens_long,
 p_sens_specs
 
 ggsave(p_sens_specs,
-       filename = here(paste0("figures/bridging analysis/sdmTMB_CV_sensitivity_specs_", YEAR, ".png")),
+       filename = here(paste0(YEAR,"/figures/bridging analysis/sdmTMB_CV_sensitivity_specs_", YEAR, ".png")),
        width = 7, height = 5, units = "in", bg = "white", dpi = 300)
 
 # Summary table
 write.csv(specs_sens %>%
             select(Step, Biomass_mt, Bio_lci, Bio_uci, YE_OFL, YE_ABCmax, DSR_OFL, DSR_ABCmax),
-          here(paste0("outputs/bridging analysis/sdmTMB_CV_sensitivity_", YEAR, ".csv")),
+          here(paste0(YEAR,"/outputs/bridging analysis/sdmTMB_CV_sensitivity_", YEAR, ".csv")),
           row.names = FALSE)
 
 

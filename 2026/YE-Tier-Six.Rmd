@@ -1,0 +1,82 @@
+---
+title: "Appendix C: SEO Yelloweye Tier 6 Anlysis"
+# subtitle: 
+author: |
+  | \normalsize Aaron W. Lambert$^{1}$, Laura Coleman$^1$, Caitlin A. Stern$^1$,and Rhea Ehresmann$^1$ 
+  | \normalsize $^1$Alaska Department of Fish and Game
+date: "September 2026"
+output:
+  bookdown::pdf_document2:
+    latex_engine: xelatex
+    fig_caption: true
+    includes: null
+    toc: no
+header-includes:
+   - \usepackage{caption}
+   - \usepackage{float}
+   - \floatplacement{table}{H}
+   - \usepackage{booktabs}
+   - \usepackage{multirow}
+   - \usepackage{array}
+   - \usepackage{pdflscape}
+   - \newcommand{\blandscape}{\begin{landscape}}
+   - \newcommand{\elandscape}{\end{landscape}}
+   - \newcolumntype{R}[1]{>{\raggedleft\let\newline\\\arraybackslash\hspace{0pt}}p{#1}}
+   # - \renewcommand{\figurename}{Figure B}
+   # - \renewcommand{\tablename}{Table B}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r, include=FALSE}
+library(here)
+library(tidyverse)
+library(kableExtra)
+library(knitr)
+
+```
+
+```{=latex}
+\renewcommand{\thefigure}{C\arabic{figure}}
+\renewcommand{\thetable}{C\arabic{table}}
+```
+
+# Background {.unnumbered}
+
+Yelloweye rockfish is a member of the Demersal Shelf Rockfish complex (DSR) and is currently assessed as a Tier 5 stock, whereas the rest of the complex is managed as a Tier 6 stock complex. The Gulf of Alaska Fisheries Management plan (FMP) requires that Tier 5 stocks have a reliable point estimate of biomass and natural mortality rate. For yelloweye rockfish, biomass is estimated using a REMA model that has two inputs: biomass estimated using a remotely operated vehicle (ROV) and a relative index of abundance generated from the International Pacific Halibut Commission (IPHC) halibut longline survey.
+
+However, ROV surveys have not occurred since 2023 due to the retirement of the survey ROV and mechanical issues that rendered the newly purchased ROV inoperable. While the Alaska Department of Fish and Game (ADF&G) continues to search for near-term options for replacing the ROV, there is no immediate solution that guarantees that the survey will happen in the next two years (2027 and 2028). Additionally, beginning in 2024 the IPHC reduced survey effort in the Southeast Outside region (the area that Tier 5 DSR yelloweye is assessed), resulting in substantially fewer stations sampled in three of the four ADF&G management units: Eastern Yakutat (EYKT; 0 stations in 2024, 3 stations in 2025), Northern Southeast Outside (NSEO; 4 stations in 2024, 0 stations in 2025) and Central Southeast Outside (CSEO; 14 stations in 2024, 6 stations in 2025) compared to historical averages of approximately 44 , 7, and 18 stations per year, respectively. The REMA model biomass estimates indicate that approximately 28.5% and 5.3% of the SEO yelloweye rockfish stock are found in EYKT and NSEO respectively. Additionally, Southern Southeast Outside (SSEO) sampling has been slightly below average with 28 and 24 stations sampled in 2024 and 2025, respectively, compared to the average of 34 stations historically.
+
+Under a Tier 5 approach, we recognize that a reduction in survey effort may be acknowledged using the risk table category *assessment related considerations* to recommend and apply an additional buffer to account for scientific uncertainty and to reduce the maxABC to the recommended ABC. This mechanism, however, addresses uncertainty from within a Tier 5 framework rather than the more fundamental question of whether the underlying survey data remain sufficient to support a Tier 5 assessment at all. **While we recommend that the Tier 5 approach be applied for determining the 2027 and 2028 OFL and ABC, we seek guidance and feedback on criteria that would determine if or when a Tier 6 approach is warranted**. The following criteria are proposed rather than precedent-based, as we were unable to identify a prior GOA or BSAI stock that was moved from a Tier 5 to 6. Additionally, these criteria are meant to be a starting point for discussions surrounding the future potential for a Tier change. Criteria may include a continuation of no ROV survey (or other biomass survey) in conjunction with:
+
+1.  Consecutive years (3+ years) with no IPHC survey in a specific management unit (NSEO, SSEO, CSEO, EYKT);
+2.  A reduction below 50% of the current station historical average across the SEO for three consecutive years;
+3.  REMA model convergence issues related to IPHC index fit (i.e., Hessian or gradient failures).
+
+This list is not meant to be exhaustive and we seek feedback from the GPT and SSC.
+
+Presented below is the Tier 6 OFL and ABC calculated based on the annual maximum total catch from 2010 to 2014 based on the sum of recreational, commercial, and subsistence fisheries catch records. This period is the same that is used to determine the Tier 6 harvest specifications for the rest of the DSR complex (quillback, copper, rosethorn, China, canary, and tiger rockfish). This period was chosen because it is the only time-range when all three catch data sets were complete and overlapped and was accepted by the SSC in 2015 (NPFMC 2015). If a Tier 6 method were to be applied, it would result in an OFL of 256 mt and an ABC of `r 256 * 0.75` (OFL\*0.75), a substantial reduction from the 2024 and 2026 yelloweye rockfish ABC of 374 and 434 respectively. The Tier 6 yelloweye methodology would represent a 56% reduction in OFL and maxABC, reflecting the historically conservative harvest of yelloweye in the SEO in this period.
+
+\bigskip
+
+```{r tier-six-table, echo=FALSE}
+
+table.six <- read.csv(file = here("outputs", "2026", 
+                                        "yelloweye_max_catch_tier6.csv")) %>% 
+  select(-X) %>% mutate(year = as.character(year))
+
+kableExtra::kbl(table.six,
+                col.names = c("Year", "Commercial (mt)", "Sport (mt)",
+                              "Subsistence (mt)", "Total Catch (mt)"),
+                caption = "Annual yelloweye rockfish catch for the commercial, sport, and subsistence fisheries in SEO. This period (2010 -2014) is presented because it is the only year range where there are complete and reliable catch record for all three fisheries, and is the same range used for generating harvest specifications for the SEO DSR species currently assigned to Tier 6.",
+                booktabs = TRUE,
+                align = c("l", "r", "r", "r", "r"),
+                digits = 1,
+                format.args = list(big.mark = ",")) %>%
+  kableExtra::kable_styling(latex_options = c("striped", "hold_position", "scale_down"),
+                            font_size = 12) %>%
+  kableExtra::row_spec(4, bold = TRUE)  # 2013 
+
+```

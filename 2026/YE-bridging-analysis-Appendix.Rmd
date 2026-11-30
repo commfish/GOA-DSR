@@ -1,0 +1,281 @@
+---
+title: "Appendix B: SEO Yelloweye Rockfish REMA Bridging Analysis"
+# subtitle: 
+author: |
+  | \normalsize Aaron W. Lambert$^{1}$
+  | \normalsize $^1$Alaska Department of Fish and Game
+date: "September 2026"
+output:
+  bookdown::pdf_document2:
+    latex_engine: xelatex
+    fig_caption: true
+    includes: null
+    toc: no
+header-includes:
+   - \pagenumbering{gobble}
+   - \usepackage{caption}
+   - \usepackage{float}
+   - \floatplacement{table}{H}
+   - \usepackage{booktabs}
+   - \usepackage{multirow}
+   - \usepackage{array}
+   - \usepackage{pdflscape}
+   - \newcommand{\blandscape}{\begin{landscape}}
+   - \newcommand{\elandscape}{\end{landscape}}
+   - \newcolumntype{R}[1]{>{\raggedleft\let\newline\\\arraybackslash\hspace{0pt}}p{#1}}
+   # - \renewcommand{\figurename}{Figure B}
+   # - \renewcommand{\tablename}{Table B}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+```
+
+```{r, include=FALSE}
+library(here)
+library(tidyverse)
+library(kableExtra)
+library(knitr)
+
+```
+
+```{=latex}
+\renewcommand{\thefigure}{B\arabic{figure}}
+\renewcommand{\thetable}{B\arabic{table}}
+```
+
+# Background {.unnumbered}
+
+The 2024 GOA DSR SAFE (Stern *et al.* 2024) introduced several methodological updates to the International Pacific Halibut Commission (IPHC) setline survey CPUE index used as a secondary index of yelloweye rockfish abundance in Model 22.2. Relative to the 2022 assessment (Joy et al. 2022), these changes included applying the IPHC-provided hook adjustment factor to correct for hook saturation and competition, correcting the longitudinal boundary defining the East Yakutat (EYKT) management district (140° W is the correct boundary, not 137° W as used previously), converting CPUE from numbers per hook to kg per hook using port sampling weights (described in the section titled *International Pacific Halibut Commission (IPHC) surveys* in the attached 2026 DSR SAFE report; Table 14.11), and standardizing CPUE using a generalized additive model (GAM) with a Tweedie distribution to accommodate zero inflation, thus allowing for the inclusion of all stations less than or equal to 250 fathoms (previous methods only included stations with observed catch). Although the Groundfish Plan Team (GPT) did not recommend against adopting these updated methods, the GPT and North Pacific Fishery Management Council Science and Statistical Committee (SSC) agreed that a stepwise bridging analysis documenting the effect of each change on estimated biomass and harvest specifications should be presented in the 2026 assessment.
+
+In the 2026 assessment cycle, an additional needed methodological update was identified: a subset of IPHC stations near the boundary between CSEO/SSEO and their corresponding inside-waters management units (CSEI and SSEI), but outside of CSEO and SSEO, had been assigned to SEO management units in prior assessments, and the EYKT latitude boundary was refined to exclude stations north of 59.5° N (Yakutat Bay; Figure \@ref(fig:corrected-stations)). A corrected station set was therefore incorporated as two additional bridging steps using the bootstrap (2022 assessment) and GAM (2024 assessment) IPHC indices.
+
+Additionally, following recommendations from the GPT and SSC, the 2026 DSR SAFE presents and recommends a spatiotemporal index standardization using sdmTMB (Anderson *et al.* 2025). The spatiotemporal standardized CPUE method is included as a final bridging model step, using the hook adjustment factor, kg per hook, all stations less than or equal to 250 fathoms, and the 2026 included stations (corrected boundary to include IPHC survey stations in SEO management units).
+
+# Methods {.unnumbered}
+
+The bridging analysis was conducted by fitting the accepted Model 22.2 REMA structure (a spatially-stratified two-survey random effects model; Sullivan and Balstad 2022) to eight sequential combinations of IPHC CPUE index methodological changes (Table \@ref(tab:steps-table)). Each model run used the same ADF&G ROV survey biomass data across all steps. The eight models were:
+
+1.  (22.2) nominal CPUE in numbers per hook, unadjusted for hook saturation;
+2.  (22.2 + hook adj.) nominal CPUE in numbers per hook with the IPHC hook adjustment factor applied;
+3.  (22.2 + lon) same as above with the corrected EYKT longitude boundary;
+4.  (22.2 + kg/hook) CPUE converted to kg per hook using portside sampling weights with the corrected EYKT longitude boundary and hook adjustment factor;
+5.  (22.2 + GAM CPUE) kg/hook CPUE standardized using a GAM with Tweedie distribution, hook adjustment factor and the corrected EYKT longitude boundary;
+6.  (22.2 + correct stations) kg/hook CPUE with the corrected station set (EYKT longitude corrected station set and refined EYKT latitude boundary); and
+7.  (22.2 + GAM CPUE + correct stations) GAM-standardized CPUE applied to the corrected station set;
+8.  (22.2 + sdmTMB CPUE + corrected station) a spatiotemporal-standardized index with kg/hook, hook adjustment factor, and the corrected station set, representing the 2026 recommended methodology.
+
+A full list of model runs can be found in Table \@ref(tab:steps-table) and the eight indices by management unit can be found in Figure \@ref(fig:indices-fig). Harvest specifications (OFL, maxABC) were computed at each step using M = 0.02, consistent with SSC endorsed 2024 harvest specification methodology.
+
+To evaluate the sensitivity of REMA model biomass estimates to the observation uncertainty assumed for the spatiotemporally-standardized CPUE index, a coefficient of variation (CV) sensitivity analysis was conducted using model 22.2 and the IPHC spatiotemporally-standardized index. Following the spatiotemporal standardization of the IPHC survey, it was found that the CVs across all four strata were less variable and smaller than other bridge model IPHC indices (Figure \@ref(fig:cv-fig)). The sdmTMB spatiotemporal generated index CVs were calculated as the standard error of the mean divided by the mean predicted CPUE across prediction grid cells within each management unit (SE/mean). This approach generally produced smaller CVs than the bootstrap- or GAM-derived CVs used in prior bridging steps. While increased estimated index precision is a known property of standardizing CPUE indices with spatiotemporal models (Fuster-Alonso et al. 2024), the effect of smaller observation error on the REMA biomass estimates was of interest for this analysis. To assess the influence of this difference on estimated biomass and harvest specifications, the sdmTMB CVs were scaled by multipliers of 1, 2, 3, 4, and 5, and an additional scenario replaced the spatiotemporally-standardized index CVs with the stratum-specific annual mean CV computed across all non-sdmTMB bridging index configurations by year. The REMA model was fit independently under each CV scenario, and resulting biomass estimates and harvest specifications were compared to evaluate the robustness of the recommended model to alternative assumptions about index observation uncertainty.
+
+# Results {.unnumbered}
+
+## Bridging Analysis {.unnumbered}
+
+The bridging analysis demonstrated that methodological updates to the IPHC CPUE index generally increased estimated SEO yelloweye rockfish biomass and corresponding management quantities relative to the 2022 accepted methods (22.2; Table \@ref(tab:bridge-summary), Figures \@ref(fig:biomass-total) and \@ref(fig:specs-fig)). The largest single change in estimated biomass resulted from applying the hook adjustment factor and converting CPUE units from numbers per hook to kg per hook (22.2 + kg/hook), which increased total estimated biomass from 23,501 mt to 29,881 mt and yelloweye OFL from 470 mt to 598 mt. Correcting the station set to remove inside-waters stations and refine the EYKT latitude boundary (22.2 + correct stations) reduced estimated biomass relative to 22.2 + kg/hook (27,888 mt), consistent with the removal of productive stations that had been inadvertently assigned to SEO management units. GAM standardization of the CPUE index (22.2 + GAM CPUE + correct stations) resulted in a similar biomass estimate of 27,154 mt. The 2026 model (22.2 + sdmTMB CPUE) produced a total biomass estimate of 28,955 mt (95% CI: 23,581–35,553 mt), a yelloweye OFL of 579 mt, and a yelloweye maxABC of 434 mt, intermediate among the updated method configurations and substantially higher than the 2022 model estimate (note that this model is referred to as model 26.0 in the 2026 DSR SAFE report). Biomass trajectories across all bridging steps showed broadly consistent temporal patterns. Model differences were most pronounced from 2022-2025, a period during which the IPHC survey effort was reduced (Figures \@ref(fig:biomass-unit) and \@ref(fig:biomass-total)).
+
+## CV Sensitivity Analysis {.unnumbered}
+
+Biomass estimates and harvest specifications showed meaningful sensitivity to the assumed CV, with increasing CV inflation leading to lower biomass estimates and reduced OFL and maxABC (Table \@ref(tab:cv-table), Figure \@ref(fig:biomass-total-sensitivity) and \@ref(fig:specs-sensitivity)). At the base CV (×1), estimated biomass was 28,955 mt (OFL = 579 t); by CV ×5 this declined to 19,801 mt (OFL = 396 mt), as the REMA model down-weighted the CPUE information and relied more heavily on the ROV biomass survey alone. The scenario using the mean CV of all other indices produced an intermediate estimate of 27,052 mt (OFL = 567 mt), a 6.7% reduction from the 2026 recommended model biomass estimate.
+
+# Conclusion {.unnumbered}
+
+The stepwise bridging analysis demonstrates that methodological updates to the IPHC CPUE index introduced since the 2022 assessment generally increased estimated SEO yelloweye rockfish biomass, with the recommended 2026 spatiotemporally-standardized index producing a total biomass estimate of 28,955 mt, a yelloweye OFL of 579 mt, and a yelloweye ABC of 434 mt. The spatiotemporal index allows for sharing information across time and space, an important feature that will produce more stable estimates of yelloweye biomass during a period with reduced IPHC survey effort and an absence of new ROV biomass surveys.
+
+The CV sensitivity analysis demonstrates that REMA biomass estimates are sensitive to the assumed observation uncertainty of the sdmTMB index. Specifically, larger CVs result in larger estimates of total biomass.
+\clearpage
+
+# References {.unnumbered}
+
+Anderson, S. C., Ward, E. J., English, P. A., Barnett, L. A. K., & Thorson, J. T. 2025. sdmTMB: An R Package for Fast, Flexible, and User-Friendly Generalized Linear Mixed Effects Models with Spatial and Spatiotemporal Random Fields. Journal of Statistical Software, 115(2), 1–46. <https://doi.org/10.18637/jss.v115.i02>
+
+Fuster-Alonso, A., Conesa, D., Cousido-Rocha, M., Izquierdo, F., Paradinas, I., Cerviño, S. and Pennino, M.G., 2024. Accounting for spatio-temporal and sampling dependence in survey and CPUE biomass indices: simulation and Bayesian modeling framework. *ICES Journal of Marine Science*, *81*(5), pp.984-995.
+
+Joy, P., J. Sullivan, R. Ehresmann, A. Olson, and M. Jaenicke. 2022. Assessment of the demersal shelf rockfish stock complex in the Southeast Outside subdistrict of the Gulf of Alaska. North Pacific Fishery Management Council, Anchorage, AK.
+
+Stern, C.A., L. Coleman, R. Ehresmann, K. Omori, P.J. Joy, C.M. Hinds, and B. Ferriss. 2024. Assessment of the Demersal Shelf Rockfish Stock Complex in the Gulf of Alaska. North Pacific Fishery Management Council, Anchorage, AK. <https://www.npfmc.org/library/safe-reports/>
+
+Sullivan J, Balstad L. 2022. rema: A generalized framework to fit the random effects (RE) model, a state-space random walk model developed at the Alaska Fisheries Science Center (AFSC) for apportionment and biomass estimation of groundfish and crab stocks. R package version 1.2.0, commit 9d801300099041f7f54c1f94dd6de42ab3d85eb1, <https://github.com/afsc-assessments/rema>.
+
+\clearpage
+
+# Tables {.unnumbered}
+
+\clearpage
+
+\blandscape
+
+```{r steps-table, echo=FALSE}
+bridge_table <- data.frame(
+  Model = c("22.2", 
+            "22.2 + hook adj.", 
+            "22.2 + lon", 
+            "22.2 + kg/hook",
+            "22.2 + GAM CPUE",
+            "22.2 + correct stations",
+            "22.2 + GAM CPUE + correct stations.",
+            "22.2 + sdmTMB CPUE"),
+  `Station set` = c("Non-zero",
+                  "Non-zero",
+                  "Non-zero",
+                  "Non-zero",
+                  "All stations $\\leq$ 250 fm",
+                  "Non-zero",
+                  "All stations $\\leq$ 250 fm",
+                  "All stations $\\leq$ 250 fm"),
+  `CPUE Units` = c("numbers/hook",
+            "numbers/hook",
+            "numbers/hook",
+            "kg/hook",
+            "kg/hook",
+            "kg/hook",
+            "kg/hook",
+            "kg/hook"),
+  `Hook adjustment` = c("No", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes", "Yes"),
+  `EYKT boundary` = c("137°W",
+                      "137°W",
+                      "140°W",
+                      "140°W",
+                      "140°W",
+                      "140°W, 59.5°N",
+                      "140°W, 59.5°N",
+                      "140°W, 59.5°N"),
+  Standardization = c("Bootstrap",
+                      "Bootstrap",
+                      "Bootstrap",
+                      "Bootstrap",
+                      "GAM/Tweedie",
+                      "Bootstrap",
+                      "GAM/Tweedie",
+                      "sdmTMB/Tweedie"),
+  check.names = FALSE
+)
+
+kableExtra::kbl(bridge_table,
+                caption = "Summary of IPHC CPUE index methods evaluated in the bridging analysis. All model runs use the accepted Model 22.2 REMA structure fit to ADF\\&G ROV survey biomass data. Note that 22.2 + GAM CPUE was the model used in the 2024 DSR SAFE for SEO yelloweye rockfish.",
+                booktabs = TRUE,
+                escape = FALSE,
+                align = c("l","l","l","c","l","l")) %>%
+  kableExtra::kable_styling(latex_options = c("striped", "hold_position", "scale_down"),
+                            font_size = 12) #%>%
+  # kableExtra::row_spec(7, bold = TRUE) %>%  # 2026 base model
+  # kableExtra::row_spec(8, bold = TRUE)  # sdmTMB exploratory
+```
+
+\clearpage
+
+```{r bridge-summary, echo=FALSE}
+
+bridge_summary <- read.csv(file = here("outputs", "bridging analysis", 
+                                        "SAFE_bridging_summary_2026.csv"))
+
+bridge_summary <- bridge_summary %>%
+  mutate(
+    lci = as.integer(gsub("[^0-9]", "", stringr::str_extract(`Biomass.95..CI`, "\\d+(?=-|–)"))),
+    uci = as.integer(gsub("[^0-9]", "", stringr::str_extract(`Biomass.95..CI`, "(?<=[-–])\\d+"))),
+    `Biomass 95% CI` = paste0("(", 
+                               formatC(lci, format = "d", big.mark = ","),
+                               "\u2013",
+                               formatC(uci, format = "d", big.mark = ","),
+                               ")")
+  ) %>%
+  select(Step, Biomass_mt, `Biomass 95% CI`, YE_OFL, YE_ABCmax, DSR_OFL, DSR_ABCmax)
+
+kableExtra::kbl(bridge_summary,
+                col.names = c("Model Run", "Biomass (t)", "Biomass 95% CI",
+                              "YE OFL (t)", "YE maxABC (t)",
+                              "DSR OFL (t)", "DSR maxABC (t)"),
+                caption = "Bridging analysis harvest specifications for SEO yelloweye rockfish. All model runs use the accepted Model 22.2 REMA structure with M = 0.02. Non-yelloweye DSR species contribute 26 t to OFL and 20 t to maxABC (Tier 6). The sdmTMB model is refered to as model 26.0 in the 2026 DSR SAFE report.",
+                booktabs = TRUE,
+                align = c("l", "r", "r", "r", "r", "r", "r"),
+                format.args = list(big.mark = ",")) %>%
+  kableExtra::kable_styling(latex_options = c("striped", "hold_position", "scale_down"),
+                            font_size = 12) #%>%
+  # kableExtra::row_spec(8, bold = TRUE)  # sdmTMB row
+
+```
+
+\clearpage
+
+```{r cv-table, echo=FALSE}
+
+cv_summary <- read.csv(file = here("outputs", "bridging analysis", 
+                                        "sdmTMB_CV_sensitivity_2026.csv"))
+
+
+
+kableExtra::kbl(cv_summary,
+                col.names = c("CV Step", "Biomass (t)", "Biomass Lwr 95% CI","Biomass Upr 95% CI",
+                              "YE OFL (t)", "YE maxABC (t)",
+                              "DSR OFL (t)", "DSR maxABC (t)"),
+                caption = "CV analysis harvest specifications for SEO yelloweye rockfish. All model runs use the accepted Model 22.2 REMA structure, the spatiotemporally standardized IPHC index, and M = 0.02. Non-yelloweye DSR species contribute 26 t to OFL and 20 t to maxABC (Tier 6).",
+                booktabs = TRUE,
+                align = c("l", "r", "r", "r", "r", "r", "r","r"),
+                format.args = list(big.mark = ",")) %>%
+  kableExtra::kable_styling(latex_options = c("striped", "hold_position", "scale_down"),
+                            font_size = 12) 
+
+```
+
+\elandscape
+\clearpage
+
+# Figures {.unnumbered}
+
+\clearpage
+
+```{r corrected-stations, echo=FALSE, fig.cap="Map showing IPHC survey stations that were included and removed in the 2026 assessment cycle. The green triangles show the stations that were added to the EYKT management unit in 2024. The blue diamonds (Yakutat Bay) and the red x's (inside waters) were removed for the 2026 DSR yelloweye rockfish assessment.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "sdmTMB","iphc_changed_stations_boundary_map.png"))
+```
+
+\clearpage
+
+```{r indices-fig, echo=FALSE, fig.cap="Indices of abundance generated from the IPHC survey yelloweye rockfish catch used in the bridging analysis.", out.width="99%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","bridge_index_compare2026.png"))
+```
+
+\clearpage
+
+```{r cv-fig, echo=FALSE, fig.cap="Coeficients of variation generated from the IPHC survey yelloweye rockfish catch used in the bridging analysis. The CVs are used in model 22.2 as the assumed observation uncertainty.", out.width="99%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","bridge_cv_compare2026.png"))
+```
+
+\clearpage
+
+```{r biomass-unit, echo=FALSE, fig.cap="REMA model total biomass estimates fit to ROV biomass estimates (black points; bars represent the 95% CI) for all eight bridging model steps.", out.width="99%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","bridge_biomass_strata_ne_2026.png"))
+```
+
+\clearpage
+
+```{r biomass-total, echo=FALSE, fig.cap="REMA model SEO yelloweye rockfish biomass estimates by management units for all eight bridging model steps.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","bridge_total_biomass_ne_2026.png"))
+```
+
+\clearpage
+
+```{r specs-fig, echo=FALSE, fig.cap="REMA model generated management quantities (OFL and ABC) for all eight bridging model steps.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","bridge_harvest_specs_2026.png"))
+```
+
+\clearpage
+
+```{r biomass-total-sensitivity, echo=FALSE, fig.cap="Total SEO yelloweye rockfish biomass estimated by the REMA model under alternative observation uncertainty assumptions for the spatiotemporally standardized IPHC CPUE index. Each line represents a separate REMA model run using identical ROV survey biomass inputs, with the sdmTMB CPUE index CV scaled by a multiplier (×1 through ×5) or replaced with the stratum- and year-specific mean CV calculated across all non-sdmTMB bridging model indices. The ×1 scenario reflects the base model CV as derived from the sdmTMB prediction grid (SE/mean across grid cells within each stratum). Larger CV multipliers down-weight the CPUE index relative to the ROV survey, resulting in lower and less dynamic biomass estimates.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","sdmTMB_CV_sensitivity_biomass_2026.png"))
+```
+
+\clearpage
+
+```{r specs-sensitivity, echo=FALSE, fig.cap="REMA model generated management quantities (OFL and ABC) for REMA model spatiotemporally standardized IPHC index CV sensitivity analysis.", out.width="90%", fig.align="center"}
+
+knitr::include_graphics(here("figures", "bridging analysis","sdmTMB_CV_sensitivity_specs_2026.png"))
+
+```

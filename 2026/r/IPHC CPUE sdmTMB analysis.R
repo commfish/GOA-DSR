@@ -53,8 +53,8 @@ cbpalette <- c("#009E73", "#0072B2", "#E69F00", "#56B4E9",
 # dat_raw <- read_csv(here("outputs",
 #                          "IPHC_cpue_notstandardized_fixed_2026.csv"))
 
-# This one has the correct stations with all stations included
-dat_raw <- read_csv(here("outputs","2026",
+# This one has the correct stations witht all stations included
+dat_raw <- read_csv(here("outputs",
                          "IPHC_cpue_notstandardized_fixed_no25p_2026.csv"))
 
 # Filter to get observations from less than 250 fathoms (same as 2024 GAM)
@@ -225,6 +225,13 @@ hist(nn_dist, breaks = 30,
      xlab = "Distance (km)")
 
 # Fit Candidate Models -------------------------------------------------------
+# All models use:
+#   Tweedie(link = "log"): handles zero-inflation 
+#   Delta-gamma: 2 parts/ Binomial and gamma. Addresses 0 inflation
+#   Year_f: This is the approach that fits to the entire area as a whole and gets index by strata
+#   mesh_barrier: penalizes correlation across land
+#
+# Models vary by covariates (depth, soak) and spatiotemporal structure.
 
 # Function to fit the model
 fit_sdmtmb <- function(formula, 
@@ -232,14 +239,14 @@ fit_sdmtmb <- function(formula,
                        family = tweedie(link = "log"),
                        spatiotemporal = "iid", ...) {
   sdmTMB(
-    formula = formula,
-    data = dat,
-    mesh = mesh_barrier,
-    family = family,
-    time = "Year",
-    spatial = spatial,          
+    formula        = formula,
+    data           = dat,
+    mesh           = mesh_barrier,
+    family         = family,
+    time           = "Year",
+    spatial        = spatial,          
     spatiotemporal = spatiotemporal,
-    control = sdmTMBcontrol(newton_loops = 1L),
+    control        = sdmTMBcontrol(newton_loops = 1L),
     ...
   )
 }
@@ -662,11 +669,80 @@ mesh_cv <- make_mesh(dat_cv,
                             cutoff  = 15)
 
 mesh_barrier_cv <- sdmTMBextra::add_barrier_mesh(
-  spde_obj = mesh_cv,
-  barrier_sf = ak_km,
+  spde_obj       = mesh_cv,
+  barrier_sf     = ak_km,
   range_fraction = 0.1,
-  plot = FALSE
+  plot           = FALSE
 )
+
+# cv_m1 <- sdmTMB_cv(
+#   formula        = WCPUE ~ 0 + Year_f_SEdist + s(Depth_s, k = 4) + s(Soak_s, k = 4),
+#   data           = dat_cv_noNSEO,
+#   mesh           = mesh_barrier_cv_noNSEO,
+#   family         = tweedie(link = "log"),
+#   time           = "Year",
+#   spatial        = "on",
+#   spatiotemporal = "iid",
+#   k_folds        = 5,
+#   fold_ids = dat_cv_noNSEO$block_geo,
+#   priors = sdmTMBpriors(
+#     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
+# )
+# 
+# 
+# cv_m2 <- sdmTMB_cv(
+#   formula        = WCPUE ~ 0 + Year_f_SEdist + s(Depth_s, k = 4) + s(Soak_s, k = 4),
+#   data           = dat_cv_noNSEO,
+#   mesh           = mesh_barrier_cv_noNSEO,
+#   family         = tweedie(link = "log"),
+#   time           = "Year",
+#   spatial        = "on",
+#   spatiotemporal = "ar1",
+#   k_folds        = 5,
+#   fold_ids       = dat_cv_noNSEO$block_geo,
+#   control        = sdmTMBcontrol(
+#     newton_loops = 2L,
+#     start       = list(ar1_phi = 0.5)
+#   ),
+#   priors = sdmTMBpriors(
+#     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
+# )
+# 
+# cv_m7 <- sdmTMB_cv(
+#   formula        = WCPUE ~ 0 + Year_f_SEdist + s(Depth_s, k = 4),
+#   data           = dat_cv_noNSEO,
+#   mesh           = mesh_barrier_cv_noNSEO,
+#   family         = tweedie(link = "log"),
+#   time           = "Year",
+#   spatial        = "on",
+#   spatiotemporal = "ar1",
+#   k_folds        = 5,
+#   fold_ids       = dat_cv_noNSEO$block_geo,
+#   control        = sdmTMBcontrol(
+#     # newton_loops = 2L,
+#     start       = list(ar1_phi = 0.5)
+#   ),
+#   priors = sdmTMBpriors(
+#     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
+# )
+# 
+# cv_m6 <- sdmTMB_cv(
+#   formula        = WCPUE ~ 0 + Year_f_SEdist, 
+#   data           = dat_cv_noNSEO,
+#   mesh           = mesh_barrier_cv_noNSEO,
+#   family         = tweedie(link = "log"),
+#   time           = "Year",
+#   spatial        = "on",
+#   spatiotemporal = "ar1",
+#   k_folds        = 5,
+#   fold_ids       = dat_cv_noNSEO$block_geo,
+#   control        = sdmTMBcontrol(
+#     # newton_loops = 2L,
+#     start       = list(ar1_phi = 0.5)
+#   ),
+#   priors = sdmTMBpriors(
+#     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
+# )
 
 
 # Get a set of folds to compare across all the cv runs
@@ -674,124 +750,197 @@ set.seed(42)
 random_folds <- sample(rep(1:5, length.out = nrow(dat_cv)))
 
 cv_m1_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "iid",
-  k_folds = 5,
-  fold_ids = random_folds,
-  priors = sdmTMBpriors(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 
 # set.seed(42)
 
 cv_m2_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "ar1",
-  k_folds = 5,
-  fold_ids = random_folds,
-  control = sdmTMBcontrol(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  control        = sdmTMBcontrol(
     newton_loops = 2L,
-    start = list(ar1_phi = 0.5)
+    start        = list(ar1_phi = 0.5)
   ),
-  priors = sdmTMBpriors(
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 
 
 cv_m3_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4) + s(Soak_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "off",
-  k_folds = 5,
-  fold_ids = random_folds,
-  control = sdmTMBcontrol(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  control        = sdmTMBcontrol(
     newton_loops = 2L,
-    start = list(ar1_phi = 0.5)
+    start        = list(ar1_phi = 0.5)
   ),
-  priors = sdmTMBpriors(
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 # set.seed(42)
 
 cv_m4_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "iid",
-  k_folds = 5,
-  fold_ids = random_folds,
-  priors = sdmTMBpriors(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 
 cv_m5_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f +  s(Soak_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f +  s(Soak_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "iid",
-  k_folds = 5,
-  fold_ids = random_folds,
-  priors = sdmTMBpriors(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 
 
 cv_m6_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f,
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f,
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "ar1",
-  k_folds = 5,
-  fold_ids = random_folds,
-  control = sdmTMBcontrol(
+  k_folds        = 5,
+  fold_ids       = random_folds,
+  control        = sdmTMBcontrol(
     newton_loops = 2L,
-    start = list(ar1_phi = 0.5)
+    start        = list(ar1_phi = 0.5)
   ),
-  priors = sdmTMBpriors(
+  priors         = sdmTMBpriors(
     matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
 
 set.seed(42)
 
 cv_m7_random <- sdmTMB_cv(
-  formula = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4),
-  data = dat_cv,
-  mesh = mesh_barrier_cv,
-  family = tweedie(link = "log"),
-  time = "Year",
-  spatial = "on",
+  formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4),
+  data           = dat_cv,
+  mesh           = mesh_barrier_cv,
+  family         = tweedie(link = "log"),
+  time           = "Year",
+  spatial        = "on",
   spatiotemporal = "ar1",
-  k_folds = 5,
-  fold_ids = random_folds
+  k_folds        = 5,
+  fold_ids       = random_folds
   # control        = sdmTMBcontrol(
   #   start = list(ar1_phi = 0.5)
   # ),
   # priors         = sdmTMBpriors(
   #   matern_st = pc_matern(range_gt = 10, sigma_lt = 5))
 )
+
+set.seed(42)
+
+# cv_m8_random <- sdmTMB_cv(
+#   formula        = WCPUE ~ 0 + Year_f + s(Depth_s, k = 4),
+#   data           = dat_cv,
+#   mesh           = mesh_barrier_cv,
+#   family         = delta_gamma(),
+#   time           = "Year",
+#   spatial        = "on",
+#   spatiotemporal = "iid",
+#   k_folds        = 5,
+#   # fold_ids       = random_folds,
+#   # control        = sdmTMBcontrol(
+#   #   start = list(ar1_phi = 0.5)
+#   # ),
+#   priors         = sdmTMBpriors(
+#     matern_st = pc_matern(range_gt = 10, sigma_lt = 5),
+#     matern_s = pc_matern(range_gt = 10, sigma_lt = 5))
+# )
+
+# Results
+# data.frame(
+#   model      = c("M1 IID + depth + soak",
+#                  "M2 AR1 + depth + soak",
+#                  "M7 AR1 + depth"
+#                  # "spatial + IID + depth + soak; delta_gamma"
+#                  ),
+#   sum_loglik = c(cv_m1_random$sum_loglik,
+#                  cv_m2_random$sum_loglik,
+#                  cv_m7_random$sum_loglik),
+#   RMSE       = c(rmse_fn(cv_m1_random, "M1")$RMSE,
+#                  rmse_fn(cv_m2_random, "M2")$RMSE,
+#                  rmse_fn(cv_m7_random, "M7")$RMSE),
+#   MAE        = c(rmse_fn(cv_m1_random, "M1")$MAE,
+#                  rmse_fn(cv_m2_random, "M2")$MAE,
+#                  rmse_fn(cv_m7_random, "M7")$MAE),
+#   AIC        = c(AIC(m1), AIC(m2), AIC(m7))
+# ) %>%
+#   mutate(
+#     delta_loglik = sum_loglik - max(sum_loglik),
+#     delta_RMSE   = RMSE - min(RMSE),
+#     delta_AIC    = AIC - min(AIC)
+#   ) %>%
+#   arrange(desc(sum_loglik))
+
+ 
+
+# # Look at individual fold to diagnose potential issues
+# fold4 <- dat_cv_noNSEO[dat_cv_noNSEO$block_geo == 4, ]
+# summary(fold4)
+# 
+# # Compare to other folds....
+# summary(dat_cv_noNSEO[dat_cv_noNSEO$block_geo != 4, ])
+# 
+# # Results
+# data.frame(
+#   model      = c("M1 IID + depth + soak",
+#                  "M2 AR1 + depth + soak",
+#                  "M7 AR1 + depth",
+#                  "AR1"),
+#   sum_loglik = c(cv_m1$sum_loglik,
+#                  cv_m2$sum_loglik,
+#                  cv_m7$sum_loglik,
+#                  cv_m6$sum_loglik)#,
+#   # AIC        = c(AIC(m1), AIC(m2), AIC(m7), AIC(m8))
+# ) %>%
+#   mutate(
+#     delta_loglik = sum_loglik - max(sum_loglik)#,
+#     # delta_AIC    = AIC - min(AIC)
+#   ) %>%
+#   arrange(desc(sum_loglik)) %>%
+#   print()
 
 
 rmse_fn <- function(cv_model, model_name) {
@@ -815,6 +964,42 @@ mae_fn <- function(cv_model, model_name) {
     )
 }
 
+# # Full comparison table
+# cv_summary <- data.frame(
+#   model = c("M1 IID + depth + soak",
+#             "M2 AR1 + depth + soak",
+#             "M7 AR1 + depth",
+#             "M6 AR1",
+#             "M8 IID + depth + soak; delta-gamma"),
+#   sum_loglik = c(cv_m1_random$sum_loglik,
+#                  cv_m2_random$sum_loglik,
+#                  cv_m7_random$sum_loglik,NA,
+#                  cv_m8_random$sum_loglik
+#                  # cv_m6$sum_loglik
+#   ),
+#   RMSE = c(rmse_fn(cv_m1_random, "M1")$RMSE,
+#            rmse_fn(cv_m2_random, "M2")$RMSE,
+#            rmse_fn(cv_m7_random, "M7")$RMSE,NA,
+#            rmse_fn(cv_m8_random, "M8")$RMSE
+#            # rmse_fn(cv_m6, "M6")$RMSE
+#   )
+#   ,
+#   MAE = c(rmse_fn(cv_m1_random, "M1")$MAE,
+#           rmse_fn(cv_m2_random, "M2")$MAE,
+#           rmse_fn(cv_m7_random, "M7")$MAE,NA,
+#           rmse_fn(cv_m8_random, "M8")$MAE
+#           # rmse_fn(cv_m6, "M6")$MAE
+#   )
+#   
+#   ,
+#   AIC = c(AIC(m1), AIC(m2), AIC(m7),AIC(m6), AIC(m8))
+# ) %>%
+#   mutate(
+#     delta_loglik = sum_loglik - max(sum_loglik,na.rm = T),
+#     delta_RMSE = RMSE - min(RMSE,na.rm = T),
+#     delta_AIC = AIC - min(AIC,na.rm = T)
+#   ) %>%
+#   arrange(desc(sum_loglik))
 
 cv_summary <- data.frame(
   model      = c("M1 IID + depth + soak",
@@ -1020,23 +1205,23 @@ write.csv(model_params,
 safe_params <- ran_pars %>%
   mutate(
     term = case_when(
-      term == "range"  ~ "Spatial range (km)",
-      term == "phi" ~ "Tweedie dispersion (phi)",
-      term == "sigma_O" ~ "Spatial SD (sigma_O)",
-      term == "sigma_E" ~ "Spatiotemporal SD (sigma_E)",
-      term == "tweedie_p" ~ "Tweedie power (p)",
-      term == "rho"  ~ "AR(1) correlation (rho)",
-      term == "sd__s(Depth_s)"~ "Depth smooth SD",
-      term == "sd__s(Soak_s)" ~ "Soak smooth SD",
+      term == "range"           ~ "Spatial range (km)",
+      term == "phi"             ~ "Tweedie dispersion (phi)",
+      term == "sigma_O"         ~ "Spatial SD (sigma_O)",
+      term == "sigma_E"         ~ "Spatiotemporal SD (sigma_E)",
+      term == "tweedie_p"       ~ "Tweedie power (p)",
+      term == "rho"             ~ "AR(1) correlation (rho)",
+      term == "sd__s(Depth_s)"  ~ "Depth smooth SD",
+      term == "sd__s(Soak_s)"   ~ "Soak smooth SD",
       TRUE ~ term
     )
   ) %>%
   select(
     Parameter = term,
-    Estimate = estimate,
-    SE = std.error,
-    Lower_95 = conf.low,
-    Upper_95 = conf.high
+    Estimate  = estimate,
+    SE        = std.error,
+    Lower_95  = conf.low,
+    Upper_95  = conf.high
   ) %>%
   mutate(across(c(Estimate, SE, Lower_95), ~round(., 3))) %>%
   mutate(Upper_95 = case_when(
@@ -1372,6 +1557,65 @@ grid_3_stations_depth <- fixed_stations %>%
   select(X, Y, SEdist, Depth) %>%    
   mutate(grid = "Fixed survey stations")
 
+
+
+# Get predictions on three grids 
+# function to expand grid to all years, predict, average for cpue
+# predict_index <- function(pred_grid_in, grid_name, se_fit = TRUE, best_model = best_model) {
+#   
+#   stopifnot(all(c("X", "Y", "SEdist", "Depth") %in% names(pred_grid_in)))
+#   
+#   # Get observed year × stratum combinations only
+#   observed_combos <- dat %>%
+#     distinct(Year, SEdist)
+#   
+#   pred_full <- expand_grid(
+#     Year = sort(unique(dat$Year))
+#   ) %>%
+#     cross_join(pred_grid_in %>% select(X, Y, SEdist, Depth)) %>%
+#     # Only keep combinations that were actually sampled
+#     semi_join(observed_combos, by = c("Year", "SEdist")) %>%
+#     mutate(
+#       Year_f = factor(Year, levels = levels(dat$Year_f)),
+#       Year_f_SEdist = factor(paste(Year, SEdist, sep = "."),
+#                              levels = levels(dat$Year_f_SEdist)),
+#       Soak_s = (median(dat$Soak) - soak_mean)/ soak_sd,
+#       Depth_s = (Depth - depth_mean)/ depth_sd
+#       
+#     )
+#   
+#   cat("\nRunning predictions for:", grid_name,
+#       "(", nrow(pred_full), "rows)\n")
+#   
+#   # Confirm no NA combinations
+#   # stopifnot(sum(is.na(pred_full$Year_f_SEdist)) == 0)
+#   
+#   pred_out <- predict(best_model,
+#                       newdata = pred_full,
+#                       se_fit  = se_fit)
+#   
+#   index <- pred_out %>%
+#     mutate(cpue_pred = exp(est)) %>%
+#     group_by(Year, SEdist) %>%
+#     # group_by(Year) %>%
+#     summarise(
+#       mean_cpue = mean(cpue_pred),
+#       sd_cpue = sd(cpue_pred),
+#       n_cells = n(),
+#       .groups = "drop"
+#     ) %>%
+#     mutate(
+#       se_cpue  = sd_cpue / sqrt(n_cells),
+#       lower_95 = mean_cpue - 1.96 * se_cpue,
+#       upper_95 = mean_cpue + 1.96 * se_cpue,
+#       CV = se_cpue / mean_cpue,
+#       grid = grid_name
+#     ) %>%
+#     select(Year, SEdist, mean_cpue, CV, lower_95, upper_95, n_cells, grid)
+#   # select(Year,  mean_cpue, CV, lower_95, upper_95, n_cells, grid)
+#   return(list(index    = index,
+#               raw_pred = pred_out))
+# }
 
 # Predict_index without semi_join and Year_f_SEdist
 predict_index <- function(pred_grid_in, grid_name, best_model = best_model, se_fit = TRUE) {
@@ -1781,13 +2025,13 @@ M2_index_p
 
 plot.years <- sort(unique(dat$Year))
 
-pdf(file = here("figures", "sdmTMB", "spatialfield_plots.pdf"))
+# pdf(file = here("figures", "sdmTMB", "spatialfield_plots.pdf"))
 for (y in plot.years) {
   
   # y <- 2020
   
   YEAR <- y
-  
+  if(y == 1998){
   p_omega <- pred_raw_depth_2km %>%
     filter(Year == YEAR) %>%
     mutate(
@@ -1812,7 +2056,7 @@ for (y in plot.years) {
     coord_sf(xlim = c(-140, -133), ylim = c(54, 61)) +
     labs(title = paste("Persistent spatial field (omega) –", YEAR),
          x = "Longitude", y = "Latitude") +
-    theme_bw()
+    theme_bw()}
   
   # Plot epsilon (spatiotemporal field) for most recent year
   p_eps <- pred_raw_depth_2km %>%
@@ -1841,13 +2085,14 @@ for (y in plot.years) {
          x = "Longitude", y = "Latitude") +
     theme_bw()
   
-  print(p_omega + p_eps) 
+  print(p_omega) 
+        (p_eps) 
   
   
   
 }
 
-dev.off()
+# dev.off()
 
 
 
@@ -1875,7 +2120,7 @@ spatial_depth_2km <- add_lonlat(pred_raw_depth_2km, "Depth restricted (2km; 14-2
 spatial_stations <- add_lonlat(pred_raw_stations, "Fixed survey stations")
 
 # Years to show in plots (restricint number of plots for visual purposes)
-key_years <- c(1998, 2002, 2006, 2010, 2014, 2016, 2020, 2021, 2022, 2023, 2024, 2025)
+key_years <- c( 1998, 2024, 2025)
 all_years <- sort(unique(dat$Year))
 
 # Consistent colour scale based on 99th percentile of station grid
@@ -1916,20 +2161,26 @@ plot_cpue_maps <- function(spatial_df, grid_name, tile_w, tile_h,
   grid_cpue_max <- quantile(spatial_df$cpue, 0.99, na.rm = TRUE)
   
   ggplot() +
-    geom_sf(data = ocean_bbox,
-            fill = "#cfe2f3",
-            colour = NA) +
-    geom_sf(data  = ak_map_crop,
-            fill = "grey80",
-            colour = "grey50",
+    geom_sf(data      = ocean_bbox,
+            fill      = "#cfe2f3",
+            colour    = NA) +
+    # geom_tile(data   = spatial_df %>% filter(Year %in% years),
+    #           aes(x    = Lon,
+    #               y    = Lat,
+    #               fill = cpue),
+    #           width  = tile_w,
+    #           height = tile_h) +
+    geom_sf(data      = ak_map_crop,
+            fill      = "grey80",
+            colour    = "grey50",
             linewidth = 0.2) +
-    geom_sf(data = seo_bounds_m %>% st_transform(4326),
-            fill = NA,
-            colour = "white",
+    geom_sf(data      = seo_bounds_m %>% st_transform(4326),
+            fill      = NA,
+            colour    = "white",
             linewidth = 0.4) +
-    geom_tile(data = spatial_df %>% filter(Year %in% years),
-              aes(x = Lon,
-                  y = Lat,
+    geom_tile(data   = spatial_df %>% filter(Year %in% years),
+              aes(x    = Lon,
+                  y    = Lat,
                   fill = cpue),
               width  = tile_w,
               height = tile_h) +
@@ -1942,8 +2193,8 @@ plot_cpue_maps <- function(spatial_df, grid_name, tile_w, tile_h,
       labels = scales::number_format(accuracy = 0.01)
     ) +
     facet_wrap(~Year, ncol = ncols) +
-    coord_sf(xlim = c(-140, -133),
-             ylim = c(54, 61),
+    coord_sf(xlim   = c(-140, -133),
+             ylim   = c(54, 61),
              expand = FALSE) +
     labs(
       # title    = paste("Predicted yelloweye rockfish CPUE –", grid_name),
@@ -1958,14 +2209,14 @@ plot_cpue_maps <- function(spatial_df, grid_name, tile_w, tile_h,
       legend.key.width  = unit(0.5, "cm"),
       legend.text = element_text(size = 12),
       legend.title = element_text(size = 12),
-      strip.text  = element_text(size = 12, face = "bold"),
+      strip.text        = element_text(size = 12, face = "bold"),
       strip.background  = element_rect(fill = "grey95"),
       axis.text.x = element_text(angle = 90),
-      # axis.text = element_blank(),
-      # axis.ticks  = element_blank(),
-      panel.spacing  = unit(0.1, "lines"),
+      # axis.text         = element_blank(),
+      # axis.ticks        = element_blank(),
+      panel.spacing     = unit(0.1, "lines"),
       panel.background  = element_rect(fill = "#cfe2f3"),
-      panel.border  = element_rect(colour = "grey70")
+      panel.border      = element_rect(colour = "grey70")
     )
 }
 
@@ -2033,22 +2284,22 @@ spatial_compare <- bind_rows(
   )
 
 p_compare_yr <- ggplot() +
-  geom_sf(data = ocean_bbox,
-          fill = "#cfe2f3",
-          colour = NA) +
+  geom_sf(data      = ocean_bbox,
+          fill      = "#cfe2f3",
+          colour    = NA) +
   geom_tile(data = spatial_compare,
-            aes(x = Lon,
-                y = Lat,
-                fill = cpue,
-                width = tile_w,
+            aes(x      = Lon,
+                y      = Lat,
+                fill   = cpue,
+                width  = tile_w,
                 height = tile_h)) +
-  geom_sf(data = ak_map_crop,
-          fill = "grey80",
-          colour = "grey50",
+  geom_sf(data      = ak_map_crop,
+          fill      = "grey80",
+          colour    = "grey50",
           linewidth = 0.2) +
-  geom_sf(data = seo_bounds_m %>% st_transform(4326),
-          fill = NA,
-          colour = "white",
+  geom_sf(data      = seo_bounds_m %>% st_transform(4326),
+          fill      = NA,
+          colour    = "white",
           linewidth = 0.4) +
   scale_fill_viridis_c(
     option = "magma",
@@ -2059,31 +2310,275 @@ p_compare_yr <- ggplot() +
     labels = scales::number_format(accuracy = 0.01)
   ) +
   facet_wrap(~grid, ncol = 4) +
-  coord_sf(xlim = c(-140, -133),
-           ylim = c(54, 61),
+  coord_sf(xlim   = c(-140, -133),
+           ylim   = c(54, 61),
            expand = FALSE) +
   labs(
     title    = paste("Predicted yelloweye CPUE by prediction grid –", yr_compare),
     subtitle = "sdmTMB spatio-temporal model (m2)",
-    x = NULL,
-    y = NULL
+    x        = NULL,
+    y        = NULL
   ) +
   theme_bw(base_size = 10) +
   theme(
     legend.position   = "right",
     legend.key.height = unit(2, "cm"),
-    strip.text = element_text(size = 9, face = "bold"),
+    strip.text        = element_text(size = 9, face = "bold"),
     strip.background  = element_rect(fill = "grey95"),
-    axis.text = element_blank(),
-    axis.ticks = element_blank(),
-    panel.spacing  = unit(0.2, "lines"),
-    panel.background = element_rect(fill = "#cfe2f3")
+    axis.text         = element_blank(),
+    axis.ticks        = element_blank(),
+    panel.spacing     = unit(0.2, "lines"),
+    panel.background  = element_rect(fill = "#cfe2f3")
   )
 
 p_compare_yr
 
 ggsave(here("figures","sdmTMB", paste0("sdmTMB_cpue_grid_comparison_", yr_compare, ".png")),
        p_compare_yr, width = 14, height = 6, dpi = 300)
+
+
+
+
+# For the delta model ---------------------------------------------------------
+# Function to add lat and lon for plotting
+# add_lonlat_delta <- function(pred_df, grid_name) {
+#   pred_df %>%
+#     mutate(X_m = X * 1000, Y_m = Y * 1000) %>%
+#     st_as_sf(coords = c("X_m", "Y_m"), crs = 32608) %>%
+#     st_transform(4326) %>%
+#     mutate(
+#       Lon  = st_coordinates(.)[, 1],
+#       Lat  = st_coordinates(.)[, 2],
+#       cpue = plogis(est1)*exp(est2),
+#       grid = grid_name
+#     ) %>%
+#     st_drop_geometry() %>%
+#     select(Year, SEdist, Lon, Lat, cpue, est1, est2, grid)
+# }
+# 
+# # Add lat and lon to prediction outputs
+# spatial_full_delta <- add_lonlat_delta(pred_raw_full_delta,     "Full management area")
+# spatial_depth_delta <- add_lonlat_delta(pred_raw_depth_delta,    "Depth restricted (14-250 fm)")
+# spatial_depth_2km_delta <- add_lonlat_delta(pred_raw_depth_2km_delta, "Depth restricted (2km; 14-250 fm)")
+# spatial_stations_delta <- add_lonlat_delta(pred_raw_stations_delta, "Fixed survey stations")
+# 
+# # Years to show in plots (restricint number of plots for visual purposes)
+# key_years <- c(1998, 2002, 2006, 2010, 2014, 2016, 2020, 2021, 2022, 2023, 2024, 2025)
+# all_years <- sort(unique(dat$Year))
+# 
+# # Consistent colour scale based on 99th percentile of station grid
+# cpue_max <- quantile(spatial_stations_delta$cpue, 0.99, na.rm = TRUE)
+# cpue_min <- 0
+# 
+# # Ocean background polygon (This is just the box behind the plot...)
+# ocean_bbox <- st_bbox(c(xmin = -141, xmax = -132,
+#                         ymin = 53.5, ymax = 61.5),
+#                       crs = 4326) %>%
+#   st_as_sfc() %>%
+#   st_sf()
+# 
+# # Crop basemap
+# ak_map_crop <- ak_map %>%
+#   st_crop(xmin = -141, xmax = -132,
+#           ymin = 53.5, ymax = 61.5)
+# 
+# # 
+# # Tile size for fixed stations 
+# # use smaller tiles since they are points not grid cells
+# tile_w_stn <- 0.12
+# tile_h_stn <- 0.08
+# # 
+# # Tile size for 15km predictions grids
+# tile_w_15km <- 0.28   
+# tile_h_15km <- 0.145  
+# 
+# # Tile size for 2km
+# tile_w_2km <- 0.033   
+# tile_h_2km <- 0.018  
+# 
+# # Function to plot the prediction spatially
+# 
+# plot_cpue_maps <- function(spatial_df, grid_name, tile_w, tile_h,
+#                            ncols = 5, years = key_years) {
+#   
+#   grid_cpue_max <- quantile(spatial_df$cpue, 0.99, na.rm = TRUE)
+#   
+#   ggplot() +
+#     geom_sf(data      = ocean_bbox,
+#             fill      = "#cfe2f3",
+#             colour    = NA) +
+#     # geom_tile(data   = spatial_df %>% filter(Year %in% years),
+#     #           aes(x    = Lon,
+#     #               y    = Lat,
+#     #               fill = cpue),
+#     #           width  = tile_w,
+#     #           height = tile_h) +
+#     geom_sf(data      = ak_map_crop,
+#             fill      = "grey80",
+#             colour    = "grey50",
+#             linewidth = 0.2) +
+#     geom_sf(data      = seo_bounds_m %>% st_transform(4326),
+#             fill      = NA,
+#             colour    = "white",
+#             linewidth = 0.4) +
+#     geom_tile(data   = spatial_df %>% filter(Year %in% years),
+#               aes(x    = Lon,
+#                   y    = Lat,
+#                   fill = cpue),
+#               width  = tile_w,
+#               height = tile_h) +
+#     scale_fill_viridis_c(
+#       option = "magma",
+#       name   = "CPUE\n(kg/hook)",
+#       trans  = "sqrt",
+#       limits = c(0, grid_cpue_max),   # grid-specific scale
+#       oob    = scales::squish,
+#       labels = scales::number_format(accuracy = 0.01)
+#     ) +
+#     facet_wrap(~Year, ncol = ncols) +
+#     coord_sf(xlim   = c(-140, -133),
+#              ylim   = c(54, 61),
+#              expand = FALSE) +
+#     labs(
+#       # title    = paste("Predicted yelloweye rockfish CPUE –", grid_name),
+#       # subtitle = paste0("sdmTMB (m2) | sqrt scale | max = ",
+#       # round(grid_cpue_max, 3), " kg/hook"),
+#       x = NULL, y = NULL
+#     ) +
+#     theme_bw(base_size = 9) +
+#     theme(
+#       legend.position   = "right",
+#       legend.key.height = unit(2, "cm"),
+#       legend.key.width  = unit(0.5, "cm"),
+#       legend.text = element_text(size = 12),
+#       legend.title = element_text(size = 12),
+#       strip.text        = element_text(size = 12, face = "bold"),
+#       strip.background  = element_rect(fill = "grey95"),
+#       axis.text.x = element_text(angle = 90),
+#       # axis.text         = element_blank(),
+#       # axis.ticks        = element_blank(),
+#       panel.spacing     = unit(0.1, "lines"),
+#       panel.background  = element_rect(fill = "#cfe2f3"),
+#       panel.border      = element_rect(colour = "grey70")
+#     )
+# }
+# 
+# p_full_delta <- plot_cpue_maps(spatial_full_delta,
+#                                "Full management area (15 km grid)",
+#                                tile_w_15km, tile_h_15km)
+# 
+# p_depth_delta <- plot_cpue_maps(spatial_depth_delta,
+#                                 "Depth restricted 14-250 fm (15 km grid)",
+#                                 tile_w_15km, tile_h_15km)
+# 
+# p_depth_2km_delta <- plot_cpue_maps(spatial_depth_2km_delta,
+#                                     "Depth restricted 14-250 fm (2 km grid)",
+#                                     tile_w_2km, tile_h_2km, 
+#                                     years = key_years, ncols = 3)
+# 
+# p_stations_delta  <- plot_cpue_maps(spatial_stations_delta,
+#                                     "Fixed survey stations",
+#                                     tile_w_stn, tile_h_stn)
+# 
+# p_full_delta
+# p_depth_delta
+# p_depth_2km_delta
+# p_stations_delta
+# 
+# 
+# 
+# ggsave(here("figures", "sdmTMB","sdmTMB_cpue_maps_full_delta.png"),
+#        p_full_delta, width = 14, height = 10, dpi = 300)
+# ggsave(here("figures", "sdmTMB","sdmTMB_cpue_maps_depth_delta.png"),
+#        p_depth_delta, width = 14, height = 10, dpi = 300)
+# ggsave(here("figures", "sdmTMB","sdmTMB_cpue_maps_stations_delta.png"),
+#        p_stations_delta, width = 14, height = 10, dpi = 300)
+# ggsave(here("figures", "sdmTMB","sdmTMB_cpue_maps_depth2km_delta.png"),
+#        p_depth_2km_delta, width = 8, height = 10, dpi = 300)
+# 
+# 
+# # Single year comparison across all three grids
+# yr_compare <- 2023
+# 
+# spatial_compare <- bind_rows(
+#   spatial_full_delta     %>% filter(Year == yr_compare),
+#   spatial_depth_delta    %>% filter(Year == yr_compare),
+#   spatial_depth_2km_delta    %>% filter(Year == yr_compare),
+#   spatial_stations_delta %>% filter(Year == yr_compare)
+# ) %>%
+#   mutate(
+#     grid = factor(grid, levels = c(
+#       "Full management area",
+#       "Depth restricted (14-250 fm)",
+#       "Depth restricted (2km; 14-250 fm)",
+#       "Fixed survey stations"
+#     )),
+#     # Assign tile size per grid type
+#     tile_w = case_when(
+#       grid == "Fixed survey stations"             ~ tile_w_stn,
+#       grid == "Depth restricted (2km; 14-250 fm)" ~ tile_w_2km,
+#       TRUE                                        ~ tile_w_15km
+#     ),
+#     tile_h = case_when(
+#       grid == "Fixed survey stations"             ~ tile_h_stn,
+#       grid == "Depth restricted (2km; 14-250 fm)" ~ tile_h_2km,
+#       TRUE                                        ~ tile_h_15km
+#     )
+#   )
+# 
+# p_compare_yr_delta <- ggplot() +
+#   geom_sf(data      = ocean_bbox,
+#           fill      = "#cfe2f3",
+#           colour    = NA) +
+#   geom_tile(data = spatial_compare,
+#             aes(x      = Lon,
+#                 y      = Lat,
+#                 fill   = cpue,
+#                 width  = tile_w,
+#                 height = tile_h)) +
+#   geom_sf(data      = ak_map_crop,
+#           fill      = "grey80",
+#           colour    = "grey50",
+#           linewidth = 0.2) +
+#   geom_sf(data      = seo_bounds_m %>% st_transform(4326),
+#           fill      = NA,
+#           colour    = "white",
+#           linewidth = 0.4) +
+#   scale_fill_viridis_c(
+#     option = "magma",
+#     name   = "CPUE\n(kg/hook)",
+#     trans  = "sqrt",
+#     limits = c(0, quantile(spatial_compare$cpue, 0.99, na.rm = TRUE)),
+#     oob    = scales::squish,
+#     labels = scales::number_format(accuracy = 0.01)
+#   ) +
+#   facet_wrap(~grid, ncol = 4) +
+#   coord_sf(xlim   = c(-140, -133),
+#            ylim   = c(54, 61),
+#            expand = FALSE) +
+#   labs(
+#     title    = paste("Predicted yelloweye CPUE by prediction grid –", yr_compare),
+#     subtitle = "sdmTMB spatio-temporal model (m8)",
+#     x        = NULL,
+#     y        = NULL
+#   ) +
+#   theme_bw(base_size = 10) +
+#   theme(
+#     legend.position   = "right",
+#     legend.key.height = unit(2, "cm"),
+#     strip.text        = element_text(size = 9, face = "bold"),
+#     strip.background  = element_rect(fill = "grey95"),
+#     axis.text         = element_blank(),
+#     axis.ticks        = element_blank(),
+#     panel.spacing     = unit(0.2, "lines"),
+#     panel.background  = element_rect(fill = "#cfe2f3")
+#   )
+# 
+# p_compare_yr_delta
+# 
+# ggsave(here("figures","sdmTMB", paste0("sdmTMB_cpue_grid_comparison_delta_", yr_compare, ".png")),
+#        p_compare_yr_delta, width = 14, height = 6, dpi = 300)
+
 
 
 # Combined index across SEO
@@ -2113,7 +2608,7 @@ ggplot(aes(Year, mean_cpue)) +
 #        SEO_comb_index_p, width = 7, height = 7, dpi = 300)
 
 
-# Compare boot strap index to sdmTMB index
+# Compare boot strap index to sdmTMB index ------------------------------------
 sdm_index <- read.csv(paste0(here::here(), "/outputs/bridging analysis/IPHC.cpue.SEO_sdmTMB_m1_m2_m3_17July2026.csv"))
 
 boot_index <- read.csv(paste0(here::here(), "/outputs/2026/REMA/IPHC.cpue.SEO_bootindex_2025.csv"))
@@ -2122,19 +2617,21 @@ boot_index <- read.csv(paste0(here::here(), "/outputs/2026/REMA/IPHC.cpue.SEO_bo
 ind_sdm <- sdm_index %>% 
   filter(model == "M.2") %>% 
   select(strata = SEdist, year = Year, cpue = mean_cpue, cv = CV, lwr = lower_95, upr = upper_95) %>% 
-  mutate(model = "sdmTMB (Current Method)")
+  mutate(model = "Spatiotemporal")
 
 ind_boot <- boot_index %>% 
   select(strata = mngmt.area, year = Year, cpue = WCPUE.bootmean, cv = WCPUE.cv, lwr = WCPUE.lo95ci, upr = WCPUE.hi95ci) %>% 
-  mutate(model = "Bootstrapped (2022 Method)")
+  mutate(model = "Nominal")
 
 gam.cpue.df <- read.csv(here("outputs/bridging analysis/IPHC_tweedie_bridge_24June2026.csv"), row.names = NULL) %>% 
   filter(CPUE == "Tweedie index 2026") %>% 
   select(strata = SEdist, year = Year, cpue, cv, lwr = lower, upr = upper) %>% 
-  mutate(model = "GAM (2024 Method)")
+  mutate(model = "GAM")
 
 
 index_comb <- rbind(ind_sdm, ind_boot, gam.cpue.df)
+
+index_comb$model <- factor(index_comb$model, levels = c("Nominal", "GAM", "Spatiotemporal"))
 
 index_comb %>% 
   ggplot(aes(x = year, y = cpue, color = model, fill = model))+
@@ -2147,8 +2644,10 @@ index_comb %>%
   labs(x = "Year",
        y = "CPUE (round kg / hook)")+
   facet_wrap(~strata, scales = "free_y")+
+  scale_x_continuous(breaks = seq(1998,2025,3))+
   theme_bw(base_size = 14)+
-  theme(legend.position = "top") -> boot_sdm_index_p
+  theme(legend.position = "top",
+        axis.text.x = element_text(angle = 45, hjust = 1)) -> boot_sdm_index_p
 
 boot_sdm_index_p
 

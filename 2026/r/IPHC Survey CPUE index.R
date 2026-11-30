@@ -53,8 +53,8 @@ library(tidyverse)
 
 #*******************************************************************************
 #*******************************************************************************
-# RKE truncated this code and cleaned up so you only need to import the full data files from IPHC once and
-# avoid join issues 
+# RKE truncated this code and cleaned up so you only need to import the full data 
+# files from IPHC once and avoid join issues 
 
 
 # HA.Harv <- read_csv(here("data/raw/halibut_catch_data_rke.csv"))
