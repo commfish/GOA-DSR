@@ -6,6 +6,11 @@ Old Work/
 **/outputs/**
 !**/outputs/**/
 !**/outputs/**/.gitkeep
+
+**/figures/**
+!**/figures/**/
+!**/figures/**/.gitkeep
+
 shapefiles/
 # Dependencies for latex
 libs
