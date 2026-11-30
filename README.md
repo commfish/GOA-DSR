@@ -16,14 +16,15 @@ The assessments associated with this code can be found here:
 
 This repository will hold data, files and r script for the SEO DSR assessment that ADF&G performs as part of the NPFMC stock assessments.  This repository contains the following sub directories that contain different analysis that are part of the assessment.  They are:
 
-1. **r** This folder contains scripts for running the REMA assessment (REMA_run.R), preprocessing the IPHC index data (IPHC CPUE index.R), standardizing the IPHC index (IPHC CPUE sdmTMB analysis.R), and generating figures for the SAFE (biological_2026.R & catch figure.R)
-2. **data**  Files needed for running the assessment.
+1. **r:** This folder contains scripts for running the REMA assessment (REMA_run.R), preprocessing the IPHC index data (IPHC CPUE index.R), standardizing the IPHC index (IPHC CPUE sdmTMB analysis.R), and generating figures for the SAFE (biological_2026.R & catch figure.R)
+2. **data:**  Files needed for running the assessment.
 3. **outputs:** This folder will contain output files from various analysis.
 4. **figures:** This folder will contain figures associated with the assessment.
 
-*Note: This repo has been simplified from past repos to improve reproducibility. The scripts here were updated in 2026.*
-*Note: When the ADF&G biomass survey resumes, please see the past SEAK DSR repo for processing instructions (https://github.com/commfish/seak_seo_dsr/tree/main). This repo also contains Phils surplus production models.*
-*Note: The 2026 folder contains scripts for the bridging analysis used in the 2026 SAFE document.*
+*Notes:*
+*1. This repo has been simplified from past repos to improve reproducibility. The scripts here were updated in 2026.*
+*2. When the ADF&G biomass survey resumes, please see the past SEAK DSR repo for processing instructions (https://github.com/commfish/seak_seo_dsr/tree/main). This repo also contains Phils surplus production models.*
+*3. The 2026 folder contains scripts for the bridging analysis used in the 2026 SAFE document.*
 
 ### How to run the assessment:
 
