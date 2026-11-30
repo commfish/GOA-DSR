@@ -3,7 +3,9 @@
 fishery
 
 Old Work/
-outputs/
+**/outputs/**
+!**/outputs/**/
+!**/outputs/**/.gitkeep
 shapefiles/
 # Dependencies for latex
 libs
